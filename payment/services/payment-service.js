@@ -154,6 +154,43 @@ export class PaymentService {
       return this._cachedSettings;
     }
 
+    const applyEnvOverrides = (cfg) => {
+      const target = structuredClone ? structuredClone(cfg) : JSON.parse(JSON.stringify(cfg));
+      if (target.providers) {
+        if (target.providers.sunpay && target.providers.sunpay.credentials) {
+          target.providers.sunpay.credentials.apiKey =
+            process.env.PAYIN_API_KEY || target.providers.sunpay.credentials.apiKey;
+          target.providers.sunpay.credentials.secret =
+            process.env.PAYIN_API_SECRET || target.providers.sunpay.credentials.secret;
+          target.providers.sunpay.credentials.baseUrl =
+            process.env.SUNPAY_BASE_URL || target.providers.sunpay.credentials.baseUrl || 'https://sunpaytm.quest';
+        }
+        if (target.providers.cryptodirect && target.providers.cryptodirect.credentials) {
+          target.providers.cryptodirect.credentials.usdtTrc20Address =
+            process.env.DIRECT_CRYPTO_USDT_TRC20_ADDRESS || target.providers.cryptodirect.credentials.usdtTrc20Address;
+          target.providers.cryptodirect.credentials.usdtBep20Address =
+            process.env.DIRECT_CRYPTO_USDT_BEP20_ADDRESS || target.providers.cryptodirect.credentials.usdtBep20Address;
+          target.providers.cryptodirect.credentials.usdtErc20Address =
+            process.env.DIRECT_CRYPTO_USDT_ERC20_ADDRESS || target.providers.cryptodirect.credentials.usdtErc20Address;
+          target.providers.cryptodirect.credentials.ipnSecret =
+            process.env.CRYPTO_WEBHOOK_SECRET || target.providers.cryptodirect.credentials.ipnSecret;
+        }
+        if (target.providers.nowpayments && target.providers.nowpayments.credentials) {
+          target.providers.nowpayments.credentials.apiKey =
+            process.env.NOWPAYMENTS_API_KEY || target.providers.nowpayments.credentials.apiKey;
+          target.providers.nowpayments.credentials.ipnSecret =
+            process.env.NOWPAYMENTS_IPN_SECRET || target.providers.nowpayments.credentials.ipnSecret;
+        }
+        if (target.providers.upi && target.providers.upi.credentials) {
+          target.providers.upi.credentials.upiId =
+            process.env.UPI_ID || target.providers.upi.credentials.upiId;
+          target.providers.upi.credentials.qrCodeUrl =
+            process.env.UPI_QR_CODE_URL || target.providers.upi.credentials.qrCodeUrl;
+        }
+      }
+      return target;
+    };
+
     try {
       const configRef = doc(this.db, 'config', 'payment_settings');
       const snap = await getDoc(configRef);
@@ -183,43 +220,15 @@ export class PaymentService {
           }
         };
       } else {
-        // First-time initialization
-        await setDoc(configRef, this.defaultConfig);
+        // First-time initialization (skip silently if permission-restricted)
+        try {
+          await setDoc(configRef, this.defaultConfig);
+        } catch {
+          // Non-fatal in unauthenticated server runtime
+        }
       }
 
-      // Explicitly override database credentials with environment variables if set (Environment-first priority)
-      if (mergedConfig.providers) {
-        if (mergedConfig.providers.sunpay && mergedConfig.providers.sunpay.credentials) {
-          mergedConfig.providers.sunpay.credentials.apiKey = 
-            process.env.PAYIN_API_KEY || mergedConfig.providers.sunpay.credentials.apiKey;
-          mergedConfig.providers.sunpay.credentials.secret = 
-            process.env.PAYIN_API_SECRET || mergedConfig.providers.sunpay.credentials.secret;
-          mergedConfig.providers.sunpay.credentials.baseUrl = 
-            process.env.SUNPAY_BASE_URL || mergedConfig.providers.sunpay.credentials.baseUrl || 'https://sunpaytm.quest';
-        }
-        if (mergedConfig.providers.cryptodirect && mergedConfig.providers.cryptodirect.credentials) {
-          mergedConfig.providers.cryptodirect.credentials.usdtTrc20Address = 
-            process.env.DIRECT_CRYPTO_USDT_TRC20_ADDRESS || mergedConfig.providers.cryptodirect.credentials.usdtTrc20Address;
-          mergedConfig.providers.cryptodirect.credentials.usdtBep20Address = 
-            process.env.DIRECT_CRYPTO_USDT_BEP20_ADDRESS || mergedConfig.providers.cryptodirect.credentials.usdtBep20Address;
-          mergedConfig.providers.cryptodirect.credentials.usdtErc20Address = 
-            process.env.DIRECT_CRYPTO_USDT_ERC20_ADDRESS || mergedConfig.providers.cryptodirect.credentials.usdtErc20Address;
-          mergedConfig.providers.cryptodirect.credentials.ipnSecret = 
-            process.env.CRYPTO_WEBHOOK_SECRET || mergedConfig.providers.cryptodirect.credentials.ipnSecret;
-        }
-        if (mergedConfig.providers.nowpayments && mergedConfig.providers.nowpayments.credentials) {
-          mergedConfig.providers.nowpayments.credentials.apiKey = 
-            process.env.NOWPAYMENTS_API_KEY || mergedConfig.providers.nowpayments.credentials.apiKey;
-          mergedConfig.providers.nowpayments.credentials.ipnSecret = 
-            process.env.NOWPAYMENTS_IPN_SECRET || mergedConfig.providers.nowpayments.credentials.ipnSecret;
-        }
-        if (mergedConfig.providers.upi && mergedConfig.providers.upi.credentials) {
-          mergedConfig.providers.upi.credentials.upiId = 
-            process.env.UPI_ID || mergedConfig.providers.upi.credentials.upiId;
-          mergedConfig.providers.upi.credentials.qrCodeUrl = 
-            process.env.UPI_QR_CODE_URL || mergedConfig.providers.upi.credentials.qrCodeUrl;
-        }
-      }
+      mergedConfig = applyEnvOverrides(mergedConfig);
 
       // Sync layer: load legacy admin settings from config/admin to map changes made via existing admin panel UI
       try {
@@ -246,7 +255,8 @@ export class PaymentService {
           }
         }
       } catch (adminErr) {
-        if (!this.isQuotaError(adminErr)) {
+        const msg = (adminErr?.message || String(adminErr)).toLowerCase();
+        if (!this.isQuotaError(adminErr) && !msg.includes('permission')) {
           console.warn('[PaymentService] Legacy admin settings sync bypassed:', adminErr.message);
         }
       }
@@ -255,12 +265,16 @@ export class PaymentService {
       this._lastSettingsFetch = Date.now();
       return mergedConfig;
     } catch (error) {
+      const msg = (error?.message || String(error)).toLowerCase();
       if (this.isQuotaError(error)) {
         console.warn('[PaymentService] Firestore Quota Limit Exceeded when fetching settings. Serving in-memory fallback.');
-      } else {
+      } else if (!msg.includes('permission')) {
         console.warn('[PaymentService] Failed to retrieve settings, using memory fallback:', error.message || error);
       }
-      return this._cachedSettings || this.defaultConfig;
+      const fallback = applyEnvOverrides(this._cachedSettings || this.defaultConfig);
+      this._cachedSettings = fallback;
+      this._lastSettingsFetch = Date.now();
+      return fallback;
     }
   }
 

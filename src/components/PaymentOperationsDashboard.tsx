@@ -67,9 +67,30 @@ export const PaymentOperationsDashboard = memo(function PaymentOperationsDashboa
   const [runningJobName, setRunningJobName] = useState<string | null>(null);
   const [jobFeedbackMessage, setJobFeedbackMessage] = useState<string | null>(null);
 
-  // Firestore Real-time subscriptions for Reliability Layer
+  // Firestore Real-time subscriptions + server API fallback for Reliability Layer
   useEffect(() => {
-    // 1. Subscribe to system health document
+    let active = true;
+
+    const loadServerHealth = async () => {
+      try {
+        const res = await fetch('/api/admin/system-health');
+        const data = await res.json().catch(() => null);
+        if (active && data?.success) {
+          if (data.health) {
+            setSystemHealth((prev: any) => prev || data.health);
+          }
+          if (Array.isArray(data.alerts) && data.alerts.length > 0) {
+            setSystemAlerts((prev: any[]) => (prev.length > 0 ? prev : data.alerts));
+          }
+        }
+      } catch {
+        // Non-blocking fallback
+      }
+    };
+
+    loadServerHealth();
+
+    // 1. Subscribe to system health document (authorized admin sessions)
     const healthRef = doc(db, 'config', 'system_health');
     const unsubHealth = onSnapshot(healthRef, (docSnap) => {
       if (docSnap.exists()) {
@@ -82,24 +103,23 @@ export const PaymentOperationsDashboard = memo(function PaymentOperationsDashboa
           (window as any).__firestoreQuotaExceeded = true;
           window.dispatchEvent(new CustomEvent('firestore-quota-exceeded', { detail: { error: err?.message || String(err) } }));
         }
-      } else {
+      } else if (!errMsg.includes('permission')) {
         console.warn("Error subscribing to system health:", err);
       }
     });
 
-    // 2. Subscribe to active system alarms/alerts
+    // 2. Subscribe to active system alarms/alerts (authorized admin sessions)
     const alertsRef = collection(db, 'system_alerts');
     const unsubAlerts = onSnapshot(alertsRef, (snap) => {
       const list: any[] = [];
       snap.forEach(docSnap => {
         list.push({ ...docSnap.data(), docId: docSnap.id });
       });
-      // Sort: active/unresolved first, then by timestamp descending
       setSystemAlerts(list.sort((a, b) => {
         if (a.resolved !== b.resolved) {
-          return a.resolved ? 1 : -1; // unresolved first
+          return a.resolved ? 1 : -1;
         }
-        return b.timestamp - a.timestamp; // newest first
+        return b.timestamp - a.timestamp;
       }));
     }, (err) => {
       const errMsg = String(err?.message || err).toLowerCase();
@@ -108,12 +128,13 @@ export const PaymentOperationsDashboard = memo(function PaymentOperationsDashboa
           (window as any).__firestoreQuotaExceeded = true;
           window.dispatchEvent(new CustomEvent('firestore-quota-exceeded', { detail: { error: err?.message || String(err) } }));
         }
-      } else {
+      } else if (!errMsg.includes('permission')) {
         console.warn("Error subscribing to system alerts:", err);
       }
     });
 
     return () => {
+      active = false;
       unsubHealth();
       unsubAlerts();
     };

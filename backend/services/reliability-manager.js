@@ -34,7 +34,10 @@ export class ReliabilityManager {
     this.schedulerTimer = null;
     this.healthTimer = null;
     this.isDatabaseQuotaExceeded = false;
+    this.isDatabaseWriteRestricted = false;
     this.lastQuotaExceededCheck = null;
+    this.lastHealthDiagnostics = null;
+    this.inMemoryAlerts = [];
 
     // Track active background job execution metrics
     this.jobMetrics = {
@@ -46,6 +49,14 @@ export class ReliabilityManager {
       removeStaleRecords: { lastRun: null, durationMs: 0, status: 'Idle', error: null, runCount: 0 },
       archiveOldLogs: { lastRun: null, durationMs: 0, status: 'Idle', error: null, runCount: 0 }
     };
+  }
+
+  getInMemoryAlerts() {
+    return [...this.inMemoryAlerts];
+  }
+
+  getHealthSnapshot() {
+    return this.lastHealthDiagnostics;
   }
 
   /**
@@ -65,8 +76,15 @@ export class ReliabilityManager {
    */
   isPermissionError(err) {
     if (!err) return false;
+    const code = String(err.code || '').toLowerCase();
     const msg = (err.message || String(err)).toLowerCase();
-    return msg.includes('permission') || msg.includes('insufficient permissions');
+    return (
+      code.includes('permission') ||
+      msg.includes('permission_denied') ||
+      msg.includes('permission-denied') ||
+      msg.includes('permission') ||
+      msg.includes('insufficient permissions')
+    );
   }
 
   /**
@@ -231,7 +249,7 @@ export class ReliabilityManager {
       }
 
       try {
-        const testDocRef = doc(this.db, 'config', 'reliability_health_test');
+        const testDocRef = doc(this.db, 'system_settings', 'global');
         await getDoc(testDocRef);
         this.isDatabaseQuotaExceeded = false;
         this.lastQuotaExceededCheck = null;
@@ -273,27 +291,29 @@ export class ReliabilityManager {
       alerts: []
     };
 
-    // 1. Diagnosing Firebase / Firestore Database Health
+    // 1. Diagnosing Firebase / Firestore Database Connectivity (rule-safe public read probe)
     try {
       const dbStart = Date.now();
-      const testDocRef = doc(this.db, 'config', 'reliability_health_test');
-      await setDoc(testDocRef, { timestamp: startTimestamp, ping: true });
-      const snap = await getDoc(testDocRef);
-      if (snap.exists() && snap.data().ping) {
-        healthDiagnostics.services.firebase.status = 'healthy';
-        healthDiagnostics.services.firebase.latencyMs = Date.now() - dbStart;
-      } else {
-        throw new Error('Verification document read discrepancy.');
-      }
+      const testDocRef = doc(this.db, 'system_settings', 'global');
+      await getDoc(testDocRef);
+      healthDiagnostics.services.firebase.status = 'healthy';
+      healthDiagnostics.services.firebase.latencyMs = Date.now() - dbStart;
     } catch (e) {
       if (this.isQuotaError(e)) {
         this.handleQuotaError(e);
-      }
-      healthDiagnostics.status = 'degraded';
-      healthDiagnostics.services.firebase.status = 'degraded';
-      healthDiagnostics.services.firebase.error = e.message;
-      if (!this.isDatabaseQuotaExceeded) {
-        await this.triggerAlert('Firebase Database', 'Database Read/Write Failures', `The Firestore backend failed connection healthchecks: ${e.message}`, 'error');
+        healthDiagnostics.status = 'degraded';
+        healthDiagnostics.services.firebase.status = 'degraded';
+        healthDiagnostics.services.firebase.error = e.message;
+      } else if (this.isPermissionError(e)) {
+        this.isDatabaseWriteRestricted = true;
+        healthDiagnostics.services.firebase.status = 'healthy';
+      } else {
+        healthDiagnostics.status = 'degraded';
+        healthDiagnostics.services.firebase.status = 'degraded';
+        healthDiagnostics.services.firebase.error = e.message;
+        if (!this.isDatabaseQuotaExceeded) {
+          await this.triggerAlert('Firebase Database', 'Database Read/Write Failures', `The Firestore backend failed connection healthchecks: ${e.message}`, 'error');
+        }
       }
     }
 
@@ -376,14 +396,19 @@ export class ReliabilityManager {
       healthDiagnostics.services.webhookReceiver.error = e.message;
     }
 
-    // Write health diagnostics to database for Operations Dashboard consumption in real-time
-    if (!this.isDatabaseQuotaExceeded) {
+    // Always cache latest diagnostics in memory for API / Operations Dashboard access
+    this.lastHealthDiagnostics = healthDiagnostics;
+
+    // Write health diagnostics to database when server session has write access
+    if (!this.isDatabaseQuotaExceeded && !this.isDatabaseWriteRestricted) {
       try {
         const healthRef = doc(this.db, 'config', 'system_health');
         await setDoc(healthRef, healthDiagnostics);
       } catch (e) {
         if (this.isQuotaError(e)) {
           this.handleQuotaError(e);
+        } else if (this.isPermissionError(e)) {
+          this.isDatabaseWriteRestricted = true;
         } else {
           console.error('[ReliabilityManager] Failed to persist system health diagnostics:', e.message);
         }
@@ -396,14 +421,39 @@ export class ReliabilityManager {
 
   /**
    * ALERT MANAGER
-   * Triggers and records active alarms in the `system_alerts` collection.
+   * Triggers and records active alarms in memory and `system_alerts` collection when write-permitted.
    */
   async triggerAlert(type, title, message, severity = 'warning') {
     const alertId = `ALT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const timestamp = Date.now();
 
-    if (this.isDatabaseQuotaExceeded) {
-      console.warn(`[ReliabilityManager] [QUOTA EXCEEDED] Alert bypassed: [${severity.toUpperCase()}] [${type}] ${title} - ${message}`);
+    // Cooldown suppression against in-memory alerts
+    const recentDup = this.inMemoryAlerts.find(
+      (a) => a.title === title && !a.resolved && a.timestamp > timestamp - 15 * 60 * 1000
+    );
+    if (recentDup) {
+      return;
+    }
+
+    const alertPayload = {
+      id: alertId,
+      alertId,
+      type,
+      title,
+      message,
+      severity, // 'info' | 'warning' | 'error'
+      timestamp,
+      createdAt: timestamp,
+      resolved: false,
+      resolvedAt: null
+    };
+
+    this.inMemoryAlerts.unshift(alertPayload);
+    if (this.inMemoryAlerts.length > 100) {
+      this.inMemoryAlerts.length = 100;
+    }
+
+    if (this.isDatabaseQuotaExceeded || this.isDatabaseWriteRestricted) {
       return;
     }
 
@@ -424,18 +474,7 @@ export class ReliabilityManager {
       }
 
       // 2. Persist new Alert record
-      await setDoc(doc(this.db, 'system_alerts', alertId), {
-        id: alertId,
-        alertId,
-        type,
-        title,
-        message,
-        severity, // 'info' | 'warning' | 'error'
-        timestamp,
-        createdAt: timestamp,
-        resolved: false,
-        resolvedAt: null
-      });
+      await setDoc(doc(this.db, 'system_alerts', alertId), alertPayload);
 
       // 3. Output as enterprise logger event
       if (severity === 'error') {
@@ -446,6 +485,8 @@ export class ReliabilityManager {
     } catch (e) {
       if (this.isQuotaError(e)) {
         this.handleQuotaError(e);
+      } else if (this.isPermissionError(e)) {
+        this.isDatabaseWriteRestricted = true;
       } else {
         console.error('[ReliabilityManager] Alert trigger writing failure:', e.message);
       }
@@ -482,16 +523,21 @@ export class ReliabilityManager {
         metrics.lastRun = Date.now();
         metrics.runCount++;
       } catch (e) {
-        metrics.status = 'Failed';
-        metrics.error = e.message;
-        metrics.lastRun = Date.now();
-        metrics.runCount++;
-        
         if (this.isQuotaError(e)) {
+          metrics.status = 'Paused (Quota)';
+          metrics.error = e.message;
+          metrics.lastRun = Date.now();
           this.handleQuotaError(e);
         } else if (this.isPermissionError(e)) {
-          console.warn(`[ReliabilityManager] Background Job "${jobName}" bypassed due to Firestore permissions: ${e.message}`);
+          this.isDatabaseWriteRestricted = true;
+          metrics.status = 'Skipped';
+          metrics.error = null;
+          metrics.lastRun = Date.now();
         } else {
+          metrics.status = 'Failed';
+          metrics.error = e.message;
+          metrics.lastRun = Date.now();
+          metrics.runCount++;
           try {
             await this.logger.error('system', `Background Job "${jobName}" Failed: ${e.message}`);
             await this.triggerAlert('Scheduler Jobs', `Job Failed: ${jobName}`, `The scheduled cron job was terminated due to a fatal handler exception: ${e.message}`, 'error');
@@ -513,14 +559,21 @@ export class ReliabilityManager {
     await runJob('removeStaleRecords', () => this.removeStaleRecords());
     await runJob('archiveOldLogs', () => this.archiveOldLogs());
 
-    // Update real-time persisted status
-    if (!this.isDatabaseQuotaExceeded) {
+    // Sync cached health snapshot in memory
+    if (this.lastHealthDiagnostics) {
+      this.lastHealthDiagnostics.jobs = this.jobMetrics;
+    }
+
+    // Update real-time persisted status when server session has write access
+    if (!this.isDatabaseQuotaExceeded && !this.isDatabaseWriteRestricted) {
       try {
         const healthRef = doc(this.db, 'config', 'system_health');
         await setDoc(healthRef, { jobs: this.jobMetrics }, { merge: true });
       } catch (e) {
         if (this.isQuotaError(e)) {
           this.handleQuotaError(e);
+        } else if (this.isPermissionError(e)) {
+          this.isDatabaseWriteRestricted = true;
         } else {
           console.error('[ReliabilityManager] Failed to update job metrics in DB:', e.message);
         }
@@ -828,7 +881,9 @@ export class ReliabilityManager {
    */
   async removeStaleRecords() {
     console.log('[ReliabilityManager] Checking stale database records...');
-    // Remove stale temporary diagnostics test docs
+    if (this.isDatabaseWriteRestricted) {
+      return;
+    }
     const healthTestRef = doc(this.db, 'config', 'reliability_health_test');
     try {
       const snap = await getDoc(healthTestRef);
@@ -840,7 +895,11 @@ export class ReliabilityManager {
         }
       }
     } catch (e) {
-      console.warn('[ReliabilityManager] Stale cleanup warning:', e.message);
+      if (this.isPermissionError(e)) {
+        this.isDatabaseWriteRestricted = true;
+      } else {
+        console.warn('[ReliabilityManager] Stale cleanup warning:', e.message);
+      }
     }
   }
 
@@ -910,12 +969,22 @@ export class ReliabilityManager {
       throw e;
     } finally {
       metrics.durationMs = Date.now() - start;
-      // update DB status
-      try {
-        const healthRef = doc(this.db, 'config', 'system_health');
-        await setDoc(healthRef, { jobs: this.jobMetrics }, { merge: true });
-      } catch (e) {
-        console.error('[ReliabilityManager] Failed to update job metrics in DB:', e.message);
+      if (this.lastHealthDiagnostics) {
+        this.lastHealthDiagnostics.jobs = this.jobMetrics;
+      }
+      if (!this.isDatabaseQuotaExceeded && !this.isDatabaseWriteRestricted) {
+        try {
+          const healthRef = doc(this.db, 'config', 'system_health');
+          await setDoc(healthRef, { jobs: this.jobMetrics }, { merge: true });
+        } catch (e) {
+          if (this.isQuotaError(e)) {
+            this.handleQuotaError(e);
+          } else if (this.isPermissionError(e)) {
+            this.isDatabaseWriteRestricted = true;
+          } else {
+            console.error('[ReliabilityManager] Failed to update job metrics in DB:', e.message);
+          }
+        }
       }
     }
   }

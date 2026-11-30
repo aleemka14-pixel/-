@@ -15,10 +15,12 @@ export default async function handler(req, res) {
 
   try {
     const health = await reliabilityManager.runHealthCheck();
-    
+    const alerts = reliabilityManager.getInMemoryAlerts();
+
     return res.status(200).json({
       success: true,
-      health
+      health,
+      alerts
     });
   } catch (error) {
     console.error("[API System Health Error]:", error);
