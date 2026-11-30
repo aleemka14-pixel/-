@@ -178,6 +178,10 @@ export class ReliabilityManager {
           throw error; // Fail-fast on quota error
         }
 
+        if (this.isPermissionError(error)) {
+          throw error; // Fail-fast on permission error
+        }
+
         if (attempt >= maxAttempts) {
           throw error;
         }
@@ -683,13 +687,14 @@ export class ReliabilityManager {
    * Identifies processing payouts that stalled or failed to broadcast, and attempts secure retry.
    */
   async retryFailedWithdrawals() {
-    console.log('[ReliabilityManager] Withdrawal recovery check...');
+    console.log('[ReliabilityManager] Safe withdrawal reconciliation and recovery check...');
     const withdrawalsRef = collection(this.db, 'withdrawals');
-    // Fetch pending or processing withdrawals that have been stuck for more than 5 minutes
     const stuckThreshold = Date.now() - 5 * 60 * 1000;
+    
+    // Check withdrawals in 'processing', 'provider_submitted', or 'provider_unknown' state
     const q = query(
       withdrawalsRef,
-      where('status', '==', 'processing'),
+      where('status', 'in', ['processing', 'provider_submitted', 'provider_unknown']),
       limit(10)
     );
 
@@ -699,33 +704,50 @@ export class ReliabilityManager {
     for (const wDoc of snap.docs) {
       const w = { id: wDoc.id, ...wDoc.data() };
       if (w.updatedAt && w.updatedAt < stuckThreshold) {
-        console.log(`[ReliabilityManager] Stuck withdrawal found: ${w.id}. Status: PROCESSING. Re-broadcasting transaction...`);
+        console.log(`[ReliabilityManager] Reconciling stuck withdrawal: ${w.id}. Status: ${w.status}. Querying provider status...`);
         
         try {
-          // Safely execute blockchain transfer broadcast
-          const txReceipt = await cryptoWalletService.sendTransaction(
-            w.network || 'USDT TRC20',
-            w.withdrawalAddress,
-            w.amount
-          );
+          const payoutId = w.payoutProviderId || w.transactionHash || w.blockchainTxHash;
+          let providerStatusRes = null;
 
-          if (txReceipt && txReceipt.success) {
+          if (payoutId) {
+            providerStatusRes = await productionPayoutProvider.getPayoutStatus(payoutId);
+          }
+
+          if (providerStatusRes && providerStatusRes.success && providerStatusRes.status === 'FINISHED') {
+            // Gateway confirmed success -> Complete withdrawal safely!
             await updateDoc(doc(this.db, 'withdrawals', w.id), {
               status: 'completed',
-              transactionHash: txReceipt.txHash,
+              transactionHash: providerStatusRes.txHash || payoutId,
+              blockchainTxHash: providerStatusRes.txHash || payoutId,
               completedAt: Date.now(),
               processedAt: Date.now(),
               updatedAt: Date.now(),
-              adminNotes: `[Auto-recovered broadcast by ReliabilityManager Background Task at ${new Date().toISOString()}]`
+              adminNotes: `[Provider Reconciliation] Confirmed SUCCESS on gateway. Hash: ${providerStatusRes.txHash || payoutId}`
             });
-            await this.logger.success('system', `Successfully re-broadcasted stuck withdrawal ${w.id}. Hash: ${txReceipt.txHash}`);
+            await this.logger.success('system', `Reconciliation confirmed success for withdrawal ${w.id}`);
+
+          } else if (providerStatusRes && providerStatusRes.success && (providerStatusRes.status === 'FAILED' || providerStatusRes.status === 'EXPIRED')) {
+            // Gateway confirmed failure -> Mark failed and pending refund!
+            await updateDoc(doc(this.db, 'withdrawals', w.id), {
+              status: 'failed',
+              refundStatus: 'REFUND_PENDING',
+              updatedAt: Date.now(),
+              adminNotes: `[Provider Reconciliation] Confirmed FAILURE/EXPIRED on gateway: ${providerStatusRes.status}`
+            });
+            await this.logger.warn('system', `Reconciliation confirmed payout failure for withdrawal ${w.id}. Marked REFUND_PENDING.`);
+
+          } else {
+            // Response pending, not found, or provider status unavailable -> DO NOT RETRY OR BROADCAST DUPLICATE
+            console.log(`[ReliabilityManager] Withdrawal ${w.id} provider status: ${providerStatusRes ? providerStatusRes.status : 'UNKNOWN'}. Keeping state as provider_unknown.`);
+            await updateDoc(doc(this.db, 'withdrawals', w.id), {
+              status: 'provider_unknown',
+              lastProviderCheckAt: Date.now(),
+              updatedAt: Date.now()
+            });
           }
         } catch (err) {
-          console.error(`[ReliabilityManager] Failed broadcast recovery for withdrawal ${w.id}:`, err.message);
-          // Flag alert if balance is truly insufficient
-          if (err.message.includes('balance') || err.message.includes('funds')) {
-            await this.triggerAlert('Wallet Liquidity', 'Payout Failure on Re-broadcast', `Withdrawal ${w.id} failed auto-recovery because of insufficient wallet funding: ${err.message}`, 'error');
-          }
+          console.error(`[ReliabilityManager] Error reconciling withdrawal ${w.id}:`, err.message);
         }
       }
     }

@@ -3,6 +3,7 @@ import path from 'path';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { withdrawalService } from '../../backend/services/withdrawal-service.js';
+import { verifyAuthToken } from '../../backend/utils/auth-verifier.js';
 
 // Safe Firebase App initialization
 let firebaseConfig;
@@ -39,6 +40,7 @@ const db = dbId ? getFirestore(app, dbId) : getFirestore(app);
 
 /**
  * Vercel Serverless Function Handler: create-withdraw
+ * Authenticates Firebase Bearer ID Token and delegates to Withdrawal Service.
  */
 export default async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -47,7 +49,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
   );
 
   if (req.method === 'OPTIONS') {
@@ -63,10 +65,35 @@ export default async function handler(req, res) {
     });
   }
 
-  const ip = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';
+  let clientIp = '127.0.0.1';
+  const xForwardedFor = req.headers['x-forwarded-for'];
+  if (xForwardedFor) {
+    const rawIps = Array.isArray(xForwardedFor) ? xForwardedFor[0] : xForwardedFor;
+    clientIp = rawIps.split(',')[0].trim();
+  } else if (req.socket && req.socket.remoteAddress) {
+    clientIp = req.socket.remoteAddress;
+  } else if (req.ip) {
+    clientIp = req.ip;
+  }
+
+  // Mandatory Server-Side Token Authentication
+  const authResult = await verifyAuthToken(req);
+  if (!authResult.authenticated) {
+    return res.status(401).json({
+      success: false,
+      error: authResult.error,
+      errorCode: authResult.errorCode
+    });
+  }
 
   try {
-    const result = await withdrawalService.createWithdrawal(db, req.body, ip);
+    const payload = {
+      ...(req.body || {}),
+      authenticatedUid: authResult.uid,
+      userId: authResult.uid
+    };
+
+    const result = await withdrawalService.createWithdrawal(db, payload, clientIp);
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
     console.error("[Withdrawal API] Critical unhandled error:", error);

@@ -526,6 +526,13 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
       setShowConfirmModal(false);
       setSuccessMessage("Withdrawal request submitted successfully!");
       setAmountUsd('');
+      setCryptoAddress('');
+      setUpiId('');
+      setBankAccountHolder('');
+      setBankAccountNumber('');
+      setConfirmBankAccountNumber('');
+      setBankIfsc('');
+      setBankName('');
       
     } catch (err: any) {
       console.error("Submission failed:", err);

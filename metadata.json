@@ -1,6 +1,6 @@
 {
-  "name": "WinDouble",
-  "description": "Double your money or donate it to the poor. A high-stakes virtual gambling simulation with real-time profit tracking, referral system, and admin controls.",
+  "name": "MATRIX",
+  "description": "Matrix — Institutional-grade prediction market platform with native event-contract matching, external exchange provider adapters, double-entry ledger, and real-time order books.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

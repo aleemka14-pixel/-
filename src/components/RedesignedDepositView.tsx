@@ -1,4 +1,4 @@
-import React, { useState, useMemo, memo } from 'react';
+import React, { useState, useMemo, useRef, memo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   ArrowLeft, Check, Clock, Sparkles, 
@@ -8,6 +8,7 @@ import {
   CreditCard, Smartphone, ShieldCheck, Coins
 } from 'lucide-react';
 import { DepositRequest, Player, PaymentSettings } from '../types.ts';
+import { auth } from '../lib/firebase.ts';
 
 interface RedesignedDepositViewProps {
   currentPlayer?: Player;
@@ -44,9 +45,9 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
   const [upiAmount, setUpiAmount] = useState<string>('500');
   const [cryptoAmount, setCryptoAmount] = useState<string>('50');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [pendingCheckoutUrl, setPendingCheckoutUrl] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
   const [selectedTxForModal, setSelectedTxForModal] = useState<DepositRequest | null>(null);
+  const activeIdempotencyKeyRef = useRef<string | null>(null);
 
   // Quick Amount Presets in INR for UPI
   const upiPresets = [100, 500, 1000, 2500, 5000, 10000, 25000, 50000];
@@ -77,7 +78,97 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
     ).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   }, [deposits, currentPlayer]);
 
-  // Initiate UPI Payment Order
+  // Strict validation of provider checkout URL
+  const isValidCheckoutUrl = (urlStr: string) => {
+    if (!urlStr || typeof urlStr !== 'string') return false;
+    const trimmed = urlStr.trim();
+    if (!trimmed.startsWith('https://')) return false;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:') return false;
+      const host = parsed.hostname.toLowerCase();
+      if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local')) return false;
+      if (typeof window !== 'undefined') {
+        const currentHost = window.location.hostname.toLowerCase();
+        if (host === currentHost && (parsed.pathname === '/payment' || parsed.pathname === '/deposit')) {
+          return false;
+        }
+      }
+      if (parsed.searchParams.get('demo') === 'true') return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // Direct API Fetch Helper for payment creation (no automatic retry loop on payment orders)
+  const createDepositOrder = async (payload: {
+    amount: number;
+    currency: string;
+    network?: string;
+    asset?: string;
+    provider: 'sunpay' | 'nowpayments';
+    idempotencyKey: string;
+  }, idToken: string): Promise<any> => {
+    try {
+      const response = await fetch('/api/create-deposit', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${idToken}`,
+          'Idempotency-Key': payload.idempotencyKey
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000)
+      });
+
+      const resText = await response.text();
+      let data: any = null;
+
+      if (resText && resText.trim().length > 0) {
+        try {
+          data = JSON.parse(resText);
+        } catch {
+          // Not JSON
+        }
+      }
+
+      if (data && typeof data === 'object') {
+        let cleanError = typeof data.error === 'string' ? data.error : (typeof data.message === 'string' ? data.message : '');
+        if (cleanError && (
+          cleanError.includes('<') ||
+          cleanError.includes(':root') ||
+          cleanError.includes('Starting Server') ||
+          cleanError.includes('color-scheme')
+        )) {
+          cleanError = "Payment gateway service is currently busy. Please try again in a few moments or use Crypto Option.";
+        }
+
+        if (response.status === 401) {
+          throw new Error(cleanError || "Authentication session expired. Please sign in again.");
+        }
+        if (response.status === 429) {
+          throw new Error(cleanError || "A deposit request is already being processed. Please wait a moment.");
+        }
+        if (!response.ok || data.success === false) {
+          throw new Error(cleanError || `Payment order creation failed (HTTP ${response.status}).`);
+        }
+
+        return data;
+      }
+
+      throw new Error(`Payment gateway error (HTTP ${response.status}).`);
+    } catch (err: any) {
+      if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+        throw new Error("Payment request timed out. Please check your connection and try again.");
+      } else if (err.name === 'TypeError' || err.message?.toLowerCase().includes('failed to fetch')) {
+        throw new Error("Unable to connect to the payment server. Please check your network connection and try again.");
+      }
+      throw err;
+    }
+  };
+
   const handlePayWithUpi = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -91,73 +182,66 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
       return;
     }
 
-    let popupWin: Window | null = null;
+    let idToken = '';
     try {
-      popupWin = window.open('about:blank', '_blank');
-    } catch (winErr) {
-      console.warn("Could not pre-open popup window:", winErr);
+      if (auth.currentUser) {
+        idToken = await auth.currentUser.getIdToken(true);
+      }
+    } catch (tokenErr) {
+      try {
+        if (auth.currentUser) {
+          idToken = await auth.currentUser.getIdToken();
+        }
+      } catch (fallbackErr) {
+        console.warn("Could not retrieve auth token:", fallbackErr);
+      }
+    }
+
+    if (!idToken) {
+      showToast("Please sign in to your account to initiate a deposit.", "error");
+      return;
     }
 
     setIsSubmitting(true);
     playSound('CLICK');
-    setPendingCheckoutUrl(null);
+
+    // Stable idempotency key: generate once per interaction session
+    if (!activeIdempotencyKeyRef.current) {
+      activeIdempotencyKeyRef.current = `idem_upi_${auth.currentUser?.uid || 'user'}_${numAmt}_${Date.now()}`;
+    }
+    const idempotencyKey = activeIdempotencyKeyRef.current;
 
     try {
-      const response = await fetch('/api/create-deposit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentPlayer?.id || 'guest',
-          amount: numAmt,
-          currency: 'INR',
-          network: 'UPI',
-          provider: 'sunpay'
-        })
-      });
+      const data = await createDepositOrder({
+        amount: numAmt,
+        currency: 'INR',
+        network: 'UPI',
+        provider: 'sunpay',
+        idempotencyKey
+      }, idToken);
 
-      const contentType = response.headers.get('content-type') || '';
-      let data: any = {};
-      if (contentType.toLowerCase().includes('application/json')) {
-        data = await response.json();
+      // Phase 14 & 15: Validate data.success === true, valid HTTPS checkout_url, and no gateway error state
+      const checkout_url = data?.checkout_url;
+      const hasErrorState = Boolean(data?.error || data?.errorCode);
+
+      if (data?.success === true && checkout_url && isValidCheckoutUrl(checkout_url) && !hasErrorState) {
+        activeIdempotencyKeyRef.current = null;
+        showToast("Redirecting to payment page...", "success");
+        console.log("[UPI Deposit] Redirecting to checkout URL:", checkout_url);
+
+        window.location.href = checkout_url;
+        return;
       } else {
-        const text = await response.text();
-        try {
-          data = JSON.parse(text);
-        } catch {
-          if (text.includes('Starting Server')) {
-            throw new Error("Server is currently initializing. Please try again in a few seconds.");
-          }
-          throw new Error(`Server returned error (HTTP ${response.status}). Please try again.`);
-        }
-      }
-
-      console.log("DEPOSIT RESPONSE", data);
-
-      const redirectUrl = data.checkout_url || data.payment_url || data.paymentUrl || data.invoice_url;
-
-      if (response.ok && data.success && redirectUrl) {
-        showToast("Redirecting to UPI checkout page...", "success");
-        console.log("FINAL REDIRECT URL", redirectUrl);
-        setPendingCheckoutUrl(redirectUrl);
-
-        if (popupWin && !popupWin.closed) {
-          try { popupWin.location.href = redirectUrl; } catch (err) { console.warn("Setting popupWin location failed:", err); }
-        } else {
-          try { window.open(redirectUrl, '_blank', 'noopener,noreferrer'); } catch (err) { console.warn("window.open failed:", err); }
-        }
-
-        setTimeout(() => {
-          setIsSubmitting(false);
-        }, 1500);
-      } else {
-        if (popupWin && !popupWin.closed) popupWin.close();
-        console.error("[UPI Deposit] Order creation failed:", data);
-        throw new Error(data.error || "Failed to initialize UPI payment order.");
+        console.error("[UPI Deposit] Order creation failed or returned invalid checkout URL. Response:", data);
+        const errMsg = data?.error || "Payment gateway failed to return a valid checkout session.";
+        throw new Error(errMsg);
       }
     } catch (err: any) {
-      if (popupWin && !popupWin.closed) popupWin.close();
-      console.error("UPI payment initiation failed:", err);
-      showToast(err.message || "Unable to initiate UPI payment. Please try again.", "error");
+      let errMsg = err.message || "Unable to initiate UPI payment. Please try again.";
+      if (errMsg.includes('<') || errMsg.includes(':root') || errMsg.includes('Starting Server') || errMsg.includes('color-scheme')) {
+        errMsg = "UPI payment gateway is currently busy or initializing. Please try again in a moment or use Crypto Option.";
+      }
+      showToast(errMsg, "error");
       setIsSubmitting(false);
     }
   };
@@ -180,76 +264,63 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
       return;
     }
 
-    let popupWin: Window | null = null;
+    let idToken = '';
     try {
-      popupWin = window.open('about:blank', '_blank');
-    } catch (winErr) {
-      console.warn("Could not pre-open popup window:", winErr);
+      if (auth.currentUser) {
+        idToken = await auth.currentUser.getIdToken(true);
+      }
+    } catch (tokenErr) {
+      try {
+        if (auth.currentUser) {
+          idToken = await auth.currentUser.getIdToken();
+        }
+      } catch (fallbackErr) {
+        console.warn("Could not retrieve auth token:", fallbackErr);
+      }
+    }
+
+    if (!idToken) {
+      showToast("Please sign in to your account to initiate a deposit.", "error");
+      return;
     }
 
     setIsSubmitting(true);
     playSound('CLICK');
-    setPendingCheckoutUrl(null);
 
-    console.log("[Crypto Deposit] Requesting NOWPayments order for amount:", numAmt, "USD");
+    const idempotencyKey = `idem_crypto_${auth.currentUser?.uid || 'user'}_${numAmt}_${Date.now()}`;
 
     try {
-      const response = await fetch('/api/create-deposit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentPlayer?.id || 'guest',
-          amount: numAmt,
-          currency: 'USD',
-          asset: 'USDT',
-          network: 'TRC20',
-          provider: 'nowpayments'
-        })
-      });
+      const data = await createDepositOrder({
+        amount: numAmt,
+        currency: 'USD',
+        asset: 'USDT',
+        network: 'TRC20',
+        provider: 'nowpayments',
+        idempotencyKey
+      }, idToken);
 
-      const contentType = response.headers.get('content-type') || '';
-      let data: any = {};
-      if (contentType.toLowerCase().includes('application/json')) {
-        data = await response.json();
+      console.log("[Crypto Deposit Response]", data);
+
+      const redirectUrl = data?.checkout_url || data?.checkoutUrl || data?.paymentUrl || data?.payment_url || data?.invoice_url;
+      const hasCryptoError = Boolean(data?.error || data?.errorCode);
+
+      if (data?.success === true && redirectUrl && isValidCheckoutUrl(redirectUrl) && !hasCryptoError) {
+        showToast("Redirecting to payment page...", "success");
+        console.log("[Crypto Deposit] Redirecting to checkout URL:", redirectUrl);
+
+        window.location.href = redirectUrl;
+        return;
       } else {
-        const text = await response.text();
-        try {
-          data = JSON.parse(text);
-        } catch {
-          if (text.includes('Starting Server')) {
-            throw new Error("Server is currently initializing. Please try again in a few seconds.");
-          }
-          throw new Error(`Server returned error (HTTP ${response.status}). Please try again.`);
-        }
-      }
-
-      console.log("DEPOSIT RESPONSE", data);
-
-      const redirectUrl = data.checkout_url || data.payment_url || data.paymentUrl || data.invoice_url;
-
-      if (response.ok && data.success && redirectUrl) {
-        showToast("Redirecting to NOWPayments crypto checkout page...", "success");
-        console.log("FINAL REDIRECT URL", redirectUrl);
-        setPendingCheckoutUrl(redirectUrl);
-
-        if (popupWin && !popupWin.closed) {
-          try { popupWin.location.href = redirectUrl; } catch (err) { console.warn("Setting popupWin location failed:", err); }
-        } else {
-          try { window.open(redirectUrl, '_blank', 'noopener,noreferrer'); } catch (err) { console.warn("window.open failed:", err); }
-        }
-
-        setTimeout(() => {
-          setIsSubmitting(false);
-        }, 1500);
-      } else {
-        if (popupWin && !popupWin.closed) popupWin.close();
-        console.error("[Crypto Deposit] Order creation failed:", data);
-        throw new Error(data.error || "Failed to initialize NOWPayments crypto checkout page.");
+        console.error("[Crypto Deposit] Order creation failed or returned invalid checkout URL. Raw response:", data);
+        const errMsg = data?.error || data?.message || "Payment provider failed to return a valid checkout URL.";
+        throw new Error(errMsg);
       }
     } catch (err: any) {
-      if (popupWin && !popupWin.closed) popupWin.close();
-      console.error("Crypto payment initiation failed:", err);
-      showToast(err.message || "Unable to initiate crypto payment with NOWPayments. Please try again.", "error");
+      let errMsg = err.message || "Unable to initiate crypto payment. Please try again.";
+      if (errMsg.includes('<') || errMsg.includes(':root') || errMsg.includes('Starting Server') || errMsg.includes('color-scheme')) {
+        errMsg = "Crypto payment gateway is currently busy or initializing. Please try again in a moment.";
+      }
+      showToast(errMsg, "error");
       setIsSubmitting(false);
     }
   };
@@ -461,14 +532,14 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
             </form>
           )}
 
-          {/* CRYPTO FORM (TRC20 NOWPAYMENTS) */}
+          {/* CRYPTO FORM (TRC20 GATEWAY) */}
           {activeMethod === 'crypto' && (
             <form onSubmit={handlePayWithCrypto} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xl">
               
               {/* Header / Gateway Badge */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div>
-                  <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest font-mono block">NOWPAYMENTS CRYPTO GATEWAY</span>
+                  <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest font-mono block">CRYPTO PAYMENT GATEWAY</span>
                   <h3 className="text-lg font-display font-black text-white tracking-tight flex items-center gap-2">
                     <Coins className="w-5 h-5 text-emerald-400" />
                     Crypto Deposit (TRC20)
@@ -544,34 +615,14 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
               <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 text-xs font-mono text-slate-400 space-y-1.5">
                 <div className="flex items-center gap-2 text-white font-bold">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  How NOWPayments Crypto Checkout Works:
+                  How Crypto Checkout Works:
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-400">
-                  <li>Clicking PROCEED will open the official NOWPayments payment page.</li>
+                  <li>Clicking PROCEED will open the secure crypto payment page.</li>
                   <li>Send exact USDT amount on TRC20 (TRON) network.</li>
                   <li>Your balance will be credited instantly after network verification.</li>
                 </ul>
               </div>
-
-              {/* Pending Checkout Active Banner */}
-              {pendingCheckoutUrl && (
-                <div className="bg-emerald-950/90 border-2 border-emerald-400 rounded-xl p-4 text-center space-y-3 shadow-2xl animate-pulse">
-                  <div className="flex items-center justify-center gap-2 text-emerald-300 font-mono font-bold text-xs uppercase tracking-wider">
-                    <ExternalLink className="w-4 h-4 text-emerald-400" />
-                    NOWPayments Checkout Ready
-                  </div>
-                  <a
-                    href={pendingCheckoutUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => playSound('CLICK')}
-                    className="w-full py-3.5 px-4 rounded-xl font-mono text-xs font-black uppercase tracking-wider bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    OPEN NOWPAYMENTS CHECKOUT PAGE NOW
-                  </a>
-                </div>
-              )}
 
               {/* Submit / PROCEED Button */}
               <button
@@ -582,12 +633,12 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-5 h-5 animate-spin text-slate-950" />
-                    Generating NOWPayments Order...
+                    Generating Crypto Order...
                   </>
                 ) : (
                   <>
                     <ExternalLink className="w-5 h-5" />
-                    PROCEED TO NOWPAYMENTS (${Number(cryptoAmount || 0).toLocaleString('en-US')} USD)
+                    PROCEED TO PAY (${Number(cryptoAmount || 0).toLocaleString('en-US')} USD)
                   </>
                 )}
               </button>
@@ -624,7 +675,7 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                          {dep.provider === 'nowpayments' ? 'NOWPayments' : 'UPI'}
+                          {dep.provider === 'nowpayments' ? 'Crypto' : 'UPI'}
                         </span>
                         <span className="text-[10px] text-slate-400 font-mono">
                           {new Date(dep.timestamp || Date.now()).toLocaleDateString()}
@@ -698,7 +749,7 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                 <div className="flex justify-between py-1 border-b border-slate-800/60">
                   <span className="text-slate-500">Provider:</span>
                   <span className="text-emerald-400 font-bold">
-                    {selectedTxForModal.provider === 'nowpayments' ? 'NOWPayments (Crypto)' : 'UPI Gateway'}
+                    {selectedTxForModal.provider === 'nowpayments' ? 'Crypto Gateway' : 'UPI Gateway'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-800/60">

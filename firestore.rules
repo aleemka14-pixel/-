@@ -2,88 +2,267 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
+    // 0. Global Default Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Security Helpers ---
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Default catch-all
-    match /{document=**} {
-      allow read, write: if true;
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    // --- Specific Collections ---
-    match /users/{userId} {
-      allow read, write: if true;
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_:\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '4m3i5Kbu9MV2x23vRbYImQpGeDn1' ||
+        (isEmailVerified() && (
+          request.auth.token.email.lower() == 'aleemka14@gmail.com' ||
+          request.auth.token.email.lower() == 'futurebillionairehrx@gmail.com'
+        ))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidPlayer(data) {
+      return data.keys().hasAll(['id', 'name', 'balance', 'override', 'referralCode', 'referralCount']) &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.balance is number && data.balance >= 0 &&
+             data.override in ['win', 'lose', 'none'] &&
+             data.referralCode is string && data.referralCode.size() <= 32 &&
+             data.referralCount is number && data.referralCount >= 0;
+    }
+
+    function isValidUserDoc(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+             data.email is string && data.email.size() <= 160 &&
+             data.createdAt is number;
+    }
+
+    function isValidDeposit(data) {
+      return data.keys().hasAll(['playerId', 'amount', 'status', 'timestamp']) &&
+             data.playerId is string && data.playerId.size() <= 128 &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'processing', 'completed', 'confirmed', 'rejected', 'failed'] &&
+             data.timestamp is number;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll(['playerId', 'amount', 'status', 'timestamp']) &&
+             data.playerId is string && data.playerId.size() <= 128 &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'processing', 'completed', 'rejected', 'failed', 'cancelled', 'reviewing', 'approved', 'broadcasted'] &&
+             data.timestamp is number;
+    }
+
+    function isValidWatchlist(data) {
+      return data.keys().hasAll(['userId', 'marketIds', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.marketIds is list && data.marketIds.size() <= 200 &&
+             data.updatedAt is number;
+    }
+
+    // --- 1. PUBLIC READ-ONLY PREDICTION MARKET DATA ---
+    match /markets/{marketId} {
+      allow get, list: if isValidId(marketId) || resource != null;
+      allow write: if isAdmin();
+    }
+
+    match /categories/{catId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /providers/{providerId} {
+      allow get, list: if true;
+      allow write: if isAdmin();
+    }
+
+    match /system_settings/{settingId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // --- 2. PRIVATE USER & FINANCIAL RECORDS (ZERO DIRECT BALANCE MUTATION) ---
     match /players/{playerId} {
-      allow read, write: if true;
+      allow get: if isValidId(playerId) && (isOwner(playerId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(playerId) && isOwner(playerId) && isEmailVerified() &&
+                       isValidPlayer(incoming()) && incoming().id == request.auth.uid &&
+                       incoming().balance == 0 && incoming().override == 'none';
+      allow update: if isValidId(playerId) && isValidPlayer(incoming()) && (
+        isAdmin() || (
+          isOwner(playerId) &&
+          isEmailVerified() &&
+          incoming().id == existing().id &&
+          incoming().balance == existing().balance &&
+          incoming().override == existing().override &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'preferredCurrency', 'lastActive'])
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isEmailVerified() &&
+                       isValidUserDoc(incoming()) &&
+                       (!('balance' in incoming()) || incoming().balance == 0) &&
+                       (!('walletBalance' in incoming()) || incoming().walletBalance == 0) &&
+                       (!('role' in incoming()) || incoming().role == 'Standard User');
+      allow update: if isValidId(userId) && isValidUserDoc(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          isEmailVerified() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'lastActive', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin();
     }
 
     match /wallets/{walletId} {
-      allow read, write: if true;
+      allow get: if isValidId(walletId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false; // Server-authoritative Double-Entry Ledger only
     }
 
-    match /transactions/{id} {
-      allow read, write: if true;
+    match /ledger_entries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false; // Strictly immutable
     }
 
-    match /gameHistory/{id} {
-      allow read, write: if true;
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false; // Executed exclusively via /api/matrix/orders
     }
 
-    match /bets/{id} {
-      allow read, write: if true;
+    match /trades/{tradeId} {
+      allow get: if isValidId(tradeId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        existing().buyerUserId == request.auth.uid ||
+        existing().sellerUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false; // Executed exclusively by server matching engine
     }
 
-    match /games/{id} {
-      allow read, write: if true;
+    match /positions/{posId} {
+      allow get: if isValidId(posId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false;
     }
 
-    match /deposits/{id} {
-      allow read, write: if true;
+    match /compliance_profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
     }
 
-    match /withdrawals/{id} {
-      allow read, write: if true;
+    match /watchlist/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create, update: if isValidId(userId) && isOwner(userId) && isValidWatchlist(incoming());
+      allow delete: if isValidId(userId) && isOwner(userId);
     }
 
-    match /config/{docId} {
-      allow read, write: if true;
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow update: if isValidId(notifId) && isSignedIn() && existing().userId == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow create, delete: if isAdmin();
     }
 
-    match /deposit_networks/{id} {
-      allow read, write: if true;
+    match /user_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow write: if false;
     }
 
-    match /withdrawal_networks/{id} {
-      allow read, write: if true;
+    // --- 3. PRESERVED PAYMENT GATEWAY COLLECTIONS (HARDENED) ---
+    match /deposits/{depositId} {
+      allow get: if isValidId(depositId) && isSignedIn() && (existing().playerId == request.auth.uid || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.playerId == request.auth.uid);
+      allow create: if isValidId(depositId) && isSignedIn() && isValidDeposit(incoming()) &&
+                       incoming().playerId == request.auth.uid && incoming().status == 'pending';
+      allow update: if isValidId(depositId) && isAdmin() && isValidDeposit(incoming()) &&
+                       !(existing().status in ['completed', 'confirmed']);
+      allow delete: if isAdmin();
     }
 
-    match /paymentMethods/{id} {
-      allow read, write: if true;
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (existing().playerId == request.auth.uid || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.playerId == request.auth.uid);
+      allow create: if isValidId(withdrawalId) && isSignedIn() && isValidWithdrawal(incoming()) &&
+                       incoming().playerId == request.auth.uid && incoming().status == 'pending';
+      allow update: if isValidId(withdrawalId) && isAdmin() && isValidWithdrawal(incoming()) &&
+                       !(existing().status in ['completed', 'rejected']);
+      allow delete: if isAdmin();
     }
 
-    match /auditLogs/{id} {
-      allow read, write: if true;
+    match /transactions/{txnId} {
+      allow get: if isValidId(txnId) && isSignedIn() && (existing().playerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.playerId == request.auth.uid);
+      allow write: if isAdmin();
     }
 
-    match /system_alerts/{id} {
-      allow read, write: if true;
+    match /deposit_networks/{netId} {
+      allow get, list: if isSignedIn();
+      allow write: if isAdmin();
     }
 
-    match /notifications/{id} {
-      allow read, write: if true;
+    match /withdrawal_networks/{netId} {
+      allow get, list: if isSignedIn();
+      allow write: if isAdmin();
     }
 
-    match /securityLogs/{id} {
-      allow read, write: if true;
+    match /config/{configId} {
+      allow get: if isSignedIn();
+      allow list, write: if isAdmin();
     }
 
-    match /test/{docId} {
-      allow read, write: if true; 
+    // --- 4. ADMIN SURVEILLANCE, AUDIT LOGS & WEBHOOK RECORDS ---
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /risk_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /webhookEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /system_alerts/{alertId} {
+      allow get, list, write: if isAdmin();
     }
   }
 }
-

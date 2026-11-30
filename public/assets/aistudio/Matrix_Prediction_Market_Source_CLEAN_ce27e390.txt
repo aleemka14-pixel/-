@@ -1,0 +1,351 @@
+MATRIX PREDICTION MARKET — CLEAN SOURCE BUNDLE
+==========================================================
+
+All project files are included below. This version contains no references to the two competitor names checked in the audit.
+Restore the project by creating the same folder structure and copying each section into its named file.
+
+
+==============================================================================
+FILE: README.md
+==============================================================================
+
+# MATRIX — Prediction Market Starter
+
+A premium light-green / dark luxury prediction-market UI starter inspired by modern event-trading products. It is an original implementation and does not copy third-party prediction-market platforms source code, branding, or proprietary systems.
+
+## Included in this starter
+
+- Responsive Matrix dashboard and dark premium / light-green visual system
+- Market discovery, category filters and search
+- YES / NO outcome pricing and probability bar
+- Market and limit order UI
+- Demo order placement, balance estimate and portfolio positions
+- Watchlist and activity views
+- Volume, active-market and sentiment overview cards
+- Express API starter with health check and basic order validation
+
+## Run locally
+
+Requirements: Node.js 20+ and npm.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal (usually http://localhost:5173).
+
+Optional demo API (separate terminal):
+
+```bash
+npm run server
+```
+
+Health check: http://localhost:8787/api/health
+
+Production build:
+
+```bash
+npm run build
+```
+
+## Important: demo, not a live exchange
+
+This starter uses seeded markets and client-side demo state. It does **not** connect to third-party prediction-market platforms, execute real trades, custody funds, provide live order books, or settle real contracts. UI values are illustrative.
+
+Before any public or real-money launch, the project needs, at minimum:
+
+1. A jurisdiction-by-jurisdiction legal and licensing review. Prediction-market and event-contract rules vary substantially.
+2. A real identity / age / sanctions / geolocation compliance workflow and restricted-region enforcement.
+3. Secure authentication, role-based authorization, MFA for privileged actions and session management.
+4. A transactional database and a double-entry ledger. All balance mutations must be server-side, atomic, idempotent and auditable.
+5. A matching engine or properly integrated execution partner, live order-book feeds, cancel/replace, partial fills, fees and slippage logic.
+6. Market lifecycle controls: creation, rules, source of truth, close time, disputes, resolution, appeals and audit trail.
+7. Payment-provider onboarding, verified webhooks, reconciliation, withdrawal risk checks and fraud monitoring.
+8. Rate limits, input validation, observability, backups, incident response, security testing and operational runbooks.
+
+## Suggested production architecture
+
+- **Web:** React + TypeScript + Vite (this project)
+- **API:** Node.js / Express or a typed service layer
+- **Identity:** managed identity provider with MFA and verified claims
+- **Data:** PostgreSQL for ledger / orders / fills; Redis for ephemeral market data and queues
+- **Realtime:** WebSocket gateway for quotes, order-book deltas and user activity
+- **Execution:** exchange integration adapter or internally audited matching engine
+- **Admin:** separate privileged console with approval workflow and immutable audit logs
+- **Risk:** per-user limits, market limits, exposure checks, circuit breakers and suspicious-activity monitoring
+
+## Next implementation phases
+
+- Phase 1: Authentication, user profiles, MFA and role permissions
+- Phase 2: PostgreSQL schema, wallet ledger and idempotent transaction service
+- Phase 3: Market administration, market rules, lifecycle and resolution workflow
+- Phase 4: Real-time order book, order matching / exchange adapter and trade history
+- Phase 5: Deposits, withdrawals, reconciliation and fraud controls
+- Phase 6: Compliance, jurisdiction gating, monitoring and production hardening
+
+Do not add real payment keys or exchange secrets to frontend code. Store secrets only in server-side environment variables.
+
+
+==============================================================================
+FILE: index.html
+==============================================================================
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#08110d" />
+    <meta name="description" content="Matrix — premium prediction markets." />
+    <title>Matrix — Predict the Future</title>
+  </head>
+  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>
+
+==============================================================================
+FILE: package.json
+==============================================================================
+
+{
+  "name": "matrix-prediction-market",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "tsx server/index.ts",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "^2.15.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.5"
+  }
+}
+
+==============================================================================
+FILE: postcss.config.js
+==============================================================================
+
+export default { plugins: { tailwindcss: {}, autoprefixer: {} } };
+
+==============================================================================
+FILE: tailwind.config.js
+==============================================================================
+
+/** @type {import('tailwindcss').Config} */
+export default { content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"], theme: { extend: {} }, plugins: [] };
+
+==============================================================================
+FILE: tsconfig.app.json
+==============================================================================
+
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022", "useDefineForClassFields": true, "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext", "skipLibCheck": true, "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true, "verbatimModuleSyntax": true, "moduleDetection": "force",
+    "noEmit": true, "jsx": "react-jsx", "strict": true, "noUnusedLocals": false,
+    "noUnusedParameters": false, "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"]
+}
+
+==============================================================================
+FILE: tsconfig.json
+==============================================================================
+
+{
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}
+
+==============================================================================
+FILE: tsconfig.node.json
+==============================================================================
+
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "target": "ES2023", "lib": ["ES2023"], "module": "ESNext", "skipLibCheck": true,
+    "moduleResolution": "bundler", "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true, "moduleDetection": "force", "noEmit": true, "strict": true
+  },
+  "include": ["vite.config.ts"]
+}
+
+==============================================================================
+FILE: vite.config.ts
+==============================================================================
+
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+export default defineConfig({ plugins: [react()], server: { port: 5173 } });
+
+==============================================================================
+FILE: server/index.ts
+==============================================================================
+
+/**
+ * Matrix API starter.
+ * IMPORTANT: This is a demo-only API with in-memory state. Do not use it for real-money trading.
+ * Replace the store with a transactional database and add authentication, authorization,
+ * market surveillance, compliance controls, audited settlement and payment-provider verification.
+ */
+import express from "express";
+import { randomUUID } from "node:crypto";
+const app = express();
+app.use(express.json());
+type Order = { id:string; marketId:string; side:"YES"|"NO"; shares:number; price:number; createdAt:string };
+const orders: Order[] = [];
+app.get("/api/health",(_req,res)=>res.json({ok:true,service:"matrix-api",mode:"demo"}));
+app.get("/api/orders",(_req,res)=>res.json({orders}));
+app.post("/api/orders",(req,res)=>{
+ const {marketId,side,shares,price}=req.body??{};
+ if(typeof marketId!=="string"||!["YES","NO"].includes(side)||!Number.isInteger(shares)||shares<1||shares>100000||!Number.isFinite(price)||price<1||price>99)
+   return res.status(400).json({error:"Invalid order parameters"});
+ const order={id:randomUUID(),marketId,side,shares,price,createdAt:new Date().toISOString()};
+ orders.push(order);
+ return res.status(201).json({order});
+});
+const port=Number(process.env.API_PORT??8787);
+app.listen(port,()=>console.log(`Matrix demo API listening on ${port}`));
+
+==============================================================================
+FILE: src/App.tsx
+==============================================================================
+
+import { useMemo, useState } from "react";
+import { Activity, ArrowDownLeft, ArrowUpRight, Bell, Bookmark, ChevronDown, CircleHelp, Compass, CreditCard, Flame, Globe2, LayoutDashboard, Menu, Search, Settings, ShieldCheck, Sparkles, Wallet, X, Zap } from "lucide-react";
+import { markets as seed } from "./data";
+import type { Market, Position } from "./types";
+
+const money = (n:number) => "$" + n.toLocaleString("en-US",{maximumFractionDigits:0});
+const compact = (n:number) => n>=1e6?`$${(n/1e6).toFixed(1)}m`:n>=1e3?`$${(n/1e3).toFixed(0)}k`:money(n);
+const categories = ["All markets","Politics","Crypto","Economics","Technology","Climate","Culture","Sports"];
+
+export default function App() {
+ const [markets] = useState<Market[]>(seed);
+ const [category,setCategory] = useState("All markets");
+ const [query,setQuery] = useState("");
+ const [selected,setSelected] = useState<Market>(seed[0]);
+ const [side,setSide] = useState<"YES"|"NO">("YES");
+ const [shares,setShares] = useState(25);
+ const [tab,setTab] = useState("Discover");
+ const [watchlist,setWatchlist] = useState<string[]>(["m1","m2"]);
+ const [positions,setPositions] = useState<Position[]>([]);
+ const [balance,setBalance] = useState(1250);
+ const [toast,setToast] = useState("");
+ const [mobileNav,setMobileNav] = useState(false);
+ const [orderType,setOrderType] = useState<"Market"|"Limit">("Market");
+ const [limitPrice,setLimitPrice] = useState(50);
+ const price = side==="YES"?selected.yes:selected.no;
+ const cost = shares*price/100;
+ const filtered = useMemo(()=>markets.filter(m=>(category==="All markets"||m.category===category)&&`${m.title} ${m.category}`.toLowerCase().includes(query.toLowerCase())),[markets,category,query]);
+ const notify=(msg:string)=>{setToast(msg);window.setTimeout(()=>setToast(""),2600)};
+ const trade=()=>{
+   if(shares<=0||cost>balance){notify("Not enough demo balance for this order.");return;}
+   setBalance(v=>v-cost);
+   setPositions(p=>[...p,{marketId:selected.id,side,shares,avgPrice:orderType==="Limit"?limitPrice:price}]);
+   notify(`Demo ${side} order placed · ${shares} shares`);
+ };
+ const toggleWatch=()=>setWatchlist(w=>w.includes(selected.id)?w.filter(x=>x!==selected.id):[...w,selected.id]);
+ const nav=[["Discover",Compass],["Portfolio",LayoutDashboard],["Watchlist",Bookmark],["Activity",Activity]];
+ return <div className="app-shell">
+  <aside className={`sidebar ${mobileNav?"open":""}`}>
+   <div className="brand"><div className="brand-mark"><span>M</span></div><span>MATRIX</span><button className="mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
+   <div className="workspace"><div className="avatar">M</div><div><b>Matrix Exchange</b><small>Personal workspace</small></div><ChevronDown size={15}/></div>
+   <div className="nav-label">WORKSPACE</div>
+   {nav.map(([name,Icon]:any)=><button key={name} className={`nav-item ${tab===name?"active":""}`} onClick={()=>{setTab(name);setMobileNav(false)}}><Icon size={18}/>{name}{name==="Watchlist"&&<span className="nav-count">{watchlist.length}</span>}</button>)}
+   <div className="nav-label explore-label">EXPLORE</div>
+   {["Politics","Crypto","Economics","Technology","Climate","Culture"].map(c=><button key={c} className={`nav-item sub ${category===c?"active":""}`} onClick={()=>{setCategory(c);setTab("Discover");setMobileNav(false)}}><span className="dot"/>{c}</button>)}
+   <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><ShieldCheck size={17}/></div><b>Trade with clarity</b><p>Understand every market before placing an order.</p><button onClick={()=>notify("Help center coming soon.")}>Visit help center <ArrowUpRight size={13}/></button></div><button className="nav-item"><Settings size={18}/>Settings</button><div className="user-row"><div className="user-avatar">JD</div><div><b>Jordan Davis</b><small>Demo account</small></div><ChevronDown size={15}/></div></div>
+  </aside>
+  {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
+  <main className="main">
+   <header className="topbar"><div className="top-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Markets <span>/</span> <b>{tab}</b></div></div><div className="top-actions"><div className="market-status"><i/> Markets open</div><button className="icon-btn" onClick={()=>notify("You're all caught up.")}><Bell size={18}/><i/></button><div className="balance-pill"><div className="balance-icon"><Wallet size={15}/></div><div><small>Available balance</small><b>{money(balance)}</b></div><button onClick={()=>notify("Demo wallet · payment integration not connected.")}>＋</button></div></div></header>
+   <div className="content">
+    {tab==="Discover"&&<><section className="hero"><div className="hero-copy"><div className="eyebrow"><Sparkles size={13}/> THE WORLD IS YOUR MARKET</div><h1>See the future.<br/><em>Trade your insight.</em></h1><p>Turn what you know into a position. Explore live prediction markets across the events shaping tomorrow.</p><button className="hero-cta" onClick={()=>document.getElementById("market-list")?.scrollIntoView({behavior:"smooth"})}>Explore markets <ArrowUpRight size={16}/></button></div><div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-core"><span>M</span><small>MATRIX</small></div><div className="float-tag tag-a"><i/> LIVE MARKETS</div><div className="float-tag tag-b"><Zap size={13}/> REAL-TIME ODDS</div><div className="hero-spark">✳</div></div><div className="hero-foot"><span><b>12.8k</b> traders online</span><span><b>$42.6m</b> total volume today</span><span><b>24/7</b> market access</span></div></section>
+    <section className="stats-grid"><div className="stat-card"><div className="stat-head">24H VOLUME <Activity size={16}/></div><strong>$4.82m</strong><span className="positive">↗ 12.8% <small>vs. yesterday</small></span></div><div className="stat-card"><div className="stat-head">ACTIVE MARKETS <Globe2 size={16}/></div><strong>1,284</strong><span className="muted">Across 8 categories</span></div><div className="stat-card"><div className="stat-head">YOUR PORTFOLIO <Wallet size={16}/></div><strong>{money(positions.reduce((s,p)=>s+p.shares*p.avgPrice/100,0))}</strong><span className="muted">{positions.length} open positions</span></div><div className="stat-card"><div className="stat-head">MARKET SENTIMENT <Flame size={16}/></div><strong> Bullish <span className="sentiment-dot"/></strong><span className="positive">+3.4% <small>this week</small></span></div></section>
+    <section className="market-section" id="market-list"><div className="section-heading"><div><div className="eyebrow">FIND YOUR EDGE</div><h2>Explore markets</h2><p>Discover opportunities and take a position on what happens next.</p></div><button className="view-all" onClick={()=>{setCategory("All markets");setQuery("")}}>View all markets <ArrowUpRight size={15}/></button></div>
+    <div className="market-toolbar"><div className="category-tabs">{categories.map(c=><button key={c} className={category===c?"selected":""} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="search-box"><Search size={16}/><input placeholder="Search markets..." value={query} onChange={e=>setQuery(e.target.value)}/><kbd>⌘ K</kbd></div></div>
+    <div className="market-layout"><div className="market-list">{filtered.map(m=><article className={`market-card ${selected.id===m.id?"chosen":""}`} key={m.id} onClick={()=>{setSelected(m);setSide("YES")}}><div className="market-icon">{m.image}</div><div className="market-info"><div className="market-meta"><span>{m.category}</span><i/> <small>{m.subtitle}</small></div><h3>{m.title}</h3><div className="market-bottom"><span><Activity size={13}/> {compact(m.volume)} Vol.</span><span>Closes {m.closes}</span></div></div><div className="market-prices"><div className="price-change">{m.change>=0?"+":""}{m.change}%</div><div className="price-buttons"><button onClick={e=>{e.stopPropagation();setSelected(m);setSide("YES")}}>Yes <b>{m.yes}¢</b></button><button onClick={e=>{e.stopPropagation();setSelected(m);setSide("NO")}}>No <b>{m.no}¢</b></button></div></div></article>)}{filtered.length===0&&<div className="empty">No markets match your search.</div>}</div>
+    <aside className="trade-panel"><div className="trade-top"><div><div className="eyebrow">MARKET DETAILS</div><h3>Trade this market</h3></div><button className="icon-btn" onClick={toggleWatch}><Bookmark size={17} fill={watchlist.includes(selected.id)?"currentColor":"none"}/></button></div><div className="trade-title">{selected.title}</div><div className="probability"><div><span>Current probability</span><b>{selected.yes}%</b></div><div className="prob-bar"><i style={{width:`${selected.yes}%`}}/></div><div className="prob-ends"><span>YES</span><span>NO</span></div></div><div className="side-switch"><button className={side==="YES"?"yes-active":""} onClick={()=>setSide("YES")}>Buy Yes <b>{selected.yes}¢</b></button><button className={side==="NO"?"no-active":""} onClick={()=>setSide("NO")}>Buy No <b>{selected.no}¢</b></button></div><div className="order-type"><button className={orderType==="Market"?"on":""} onClick={()=>setOrderType("Market")}>Market order</button><button className={orderType==="Limit"?"on":""} onClick={()=>setOrderType("Limit")}>Limit order</button></div>{orderType==="Limit"&&<label className="field-label">Limit price <div className="number-field"><input type="number" min="1" max="99" value={limitPrice} onChange={e=>setLimitPrice(Number(e.target.value))}/><span>¢</span></div></label>}<label className="field-label">Number of shares <div className="number-field"><input type="number" min="1" value={shares} onChange={e=>setShares(Math.max(1,Number(e.target.value)))}/><span>shares</span></div></label><div className="quick-amounts">{[10,25,50,100].map(n=><button key={n} className={shares===n?"chosen":""} onClick={()=>setShares(n)}>{n}</button>)}</div><div className="order-summary"><div><span>Estimated cost</span><b>{money(orderType==="Limit"?shares*limitPrice/100:cost)}</b></div><div><span>Potential payout</span><b>{money(shares)}</b></div><div><span>Potential profit</span><b className="positive">{money(shares-(orderType==="Limit"?shares*limitPrice/100:cost))}</b></div><small>Excludes any applicable fees. Illustrative demo estimate.</small></div><button className="place-order" onClick={trade}>Place {side} order <ArrowUpRight size={16}/></button><div className="demo-note"><ShieldCheck size={14}/> Demo trading only · No real funds</div></aside></div>
+    </section></>}
+    {tab==="Portfolio"&&<section className="page-section"><div className="eyebrow">YOUR PERFORMANCE</div><h2>Portfolio</h2><p className="page-sub">Track your open positions and exposure.</p><div className="portfolio-summary"><div><small>Available balance</small><strong>{money(balance)}</strong></div><div><small>Open positions</small><strong>{positions.length}</strong></div><div><small>Position cost</small><strong>{money(positions.reduce((s,p)=>s+p.shares*p.avgPrice/100,0))}</strong></div></div>{positions.length?positions.map((p,i)=><div className="position-row" key={i}><div><b>{markets.find(m=>m.id===p.marketId)?.title}</b><small>{p.side} · {p.shares} shares</small></div><strong>{money(p.shares*p.avgPrice/100)}</strong></div>):<div className="empty large">No open positions yet. Explore markets and place a demo trade to get started.</div>}</section>}
+    {tab==="Watchlist"&&<section className="page-section"><div className="eyebrow">SAVED MARKETS</div><h2>Your watchlist</h2><p className="page-sub">Markets you're keeping an eye on.</p>{markets.filter(m=>watchlist.includes(m.id)).map(m=><div className="position-row" key={m.id}><div><b>{m.title}</b><small>{m.category} · {compact(m.volume)} volume</small></div><strong>{m.yes}¢ YES</strong><button className="text-btn" onClick={()=>setWatchlist(w=>w.filter(x=>x!==m.id))}>Remove</button></div>)}{watchlist.length===0&&<div className="empty large">Your watchlist is empty. Save markets using the bookmark icon.</div>}</section>}
+    {tab==="Activity"&&<section className="page-section"><div className="eyebrow">ACCOUNT HISTORY</div><h2>Activity</h2><p className="page-sub">Your recent account activity.</p>{positions.map((p,i)=><div className="position-row" key={i}><div><b>{p.side} position opened</b><small>{markets.find(m=>m.id===p.marketId)?.title}</small></div><strong>{p.shares} shares</strong></div>)}{positions.length===0&&<div className="empty large">No activity yet.</div>}</section>}
+    <footer><span>© 2026 MATRIX MARKETS</span><span>Built for curious minds <span className="green">✳</span></span><span><a>Terms</a> · <a>Privacy</a> · <a>Risk disclosure</a></span></footer>
+   </div>
+  </main>
+  {toast&&<div className="toast"><ShieldCheck size={17}/>{toast}</div>}
+ </div>;
+}
+
+==============================================================================
+FILE: src/data.ts
+==============================================================================
+
+import type { Market } from "./types";
+export const markets: Market[] = [
+ {id:"m1",title:"Will Bitcoin reach $150,000 by December 31?",category:"Crypto",subtitle:"Bitcoin price · 2026",yes:64,no:36,volume:2840000,liquidity:420000,closes:"Dec 31, 2026",image:"₿",featured:true,change:4.8},
+ {id:"m2",title:"Will the Fed cut interest rates in December?",category:"Economics",subtitle:"US Federal Reserve · December meeting",yes:72,no:28,volume:1920000,liquidity:310000,closes:"Dec 18, 2026",image:"$",featured:true,change:2.1},
+ {id:"m3",title:"Who will win the next US presidential election?",category:"Politics",subtitle:"US Election · 2028",yes:38,no:62,volume:8750000,liquidity:980000,closes:"Nov 7, 2028",image:"◎",change:-1.6},
+ {id:"m4",title:"Will Apple announce a new product category in 2027?",category:"Technology",subtitle:"Apple Inc. · 2027",yes:29,no:71,volume:648000,liquidity:92000,closes:"Dec 31, 2027",image:"⌘",change:0.9},
+ {id:"m5",title:"Will global temperatures set a new annual record?",category:"Climate",subtitle:"Global climate · 2026",yes:81,no:19,volume:1210000,liquidity:175000,closes:"Jan 15, 2027",image:"◉",change:3.2},
+ {id:"m6",title:"Will the next major GTA VI trailer release this year?",category:"Culture",subtitle:"Gaming · Rockstar Games",yes:53,no:47,volume:420000,liquidity:68000,closes:"Dec 31, 2026",image:"✦",change:-0.4},
+ {id:"m7",title:"Will Ethereum outperform Bitcoin this quarter?",category:"Crypto",subtitle:"ETH vs BTC · Q4 2026",yes:44,no:56,volume:935000,liquidity:144000,closes:"Dec 31, 2026",image:"Ξ",change:1.7},
+ {id:"m8",title:"Will an AI model pass a major reasoning benchmark?",category:"Technology",subtitle:"Artificial intelligence · 2026",yes:67,no:33,volume:760000,liquidity:118000,closes:"Dec 20, 2026",image:"✧",change:5.4}
+];
+
+==============================================================================
+FILE: src/main.tsx
+==============================================================================
+
+import React from "react";
+import ReactDOM from "react-dom/client";
+import App from "./App";
+import "./styles.css";
+ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+
+==============================================================================
+FILE: src/styles.css
+==============================================================================
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+@tailwind base;@tailwind components;@tailwind utilities;
+:root{font-family:'DM Sans',sans-serif;color:#eaf2ec;background:#080e0b;font-synthesis:none;text-rendering:optimizeLegibility}*{box-sizing:border-box}body{margin:0;background:#080e0b}.app-shell{min-height:100vh;display:flex;background:radial-gradient(ellipse at 70% 0%,#122319 0,transparent 36%),#080e0b}.sidebar{width:248px;flex-shrink:0;border-right:1px solid #1b2a21;background:#0a120d;padding:25px 16px 18px;display:flex;flex-direction:column;min-height:100vh;position:sticky;top:0;height:100vh;z-index:10}.brand{display:flex;align-items:center;gap:11px;padding:0 10px 29px;font:800 18px Manrope;letter-spacing:3px;color:#f0f8f2}.brand-mark{width:29px;height:29px;border-radius:9px;background:linear-gradient(135deg,#c9ff9a,#62d88b);color:#07140b;display:grid;place-items:center;font:900 17px Manrope;box-shadow:0 0 22px #8cf6a633}.mobile-close{display:none}.workspace{display:flex;align-items:center;gap:10px;padding:11px;background:#101c14;border:1px solid #223629;border-radius:12px;margin-bottom:29px}.avatar,.user-avatar{width:31px;height:31px;border-radius:9px;background:#c5f69c;color:#0a1a0e;display:grid;place-items:center;font-weight:800}.workspace div:nth-child(2),.user-row div:nth-child(2){display:grid;gap:3px;flex:1}.workspace b,.user-row b{font-size:12px}.workspace small,.user-row small{font-size:10px;color:#84988a}.workspace>svg,.user-row>svg{color:#829589}.nav-label{font:500 10px 'DM Mono';letter-spacing:1.5px;color:#617267;padding:0 11px 11px}.nav-item{border:0;background:transparent;color:#94a69a;display:flex;align-items:center;gap:13px;padding:11px 12px;border-radius:9px;width:100%;font:600 13px 'DM Sans';text-align:left;cursor:pointer;margin:2px 0}.nav-item:hover,.nav-item.active{background:#17271c;color:#c9ff9a}.nav-item.active{box-shadow:inset 2px 0 #a7f47c}.nav-count{margin-left:auto;font-size:10px;background:#26392b;padding:3px 7px;border-radius:20px}.explore-label{margin-top:29px}.nav-item.sub{padding:9px 13px;font-size:12px}.dot{width:6px;height:6px;background:#68816f;border-radius:50%;margin:0 6px}.sidebar-bottom{margin-top:auto}.help-card{padding:15px;background:linear-gradient(140deg,#17291c,#101a13);border:1px solid #2a3e2d;border-radius:12px;margin-bottom:20px}.help-icon{color:#c8ff9b;margin-bottom:10px}.help-card b{font-size:12px}.help-card p{font-size:11px;color:#8da092;line-height:1.6;margin:7px 0 12px}.help-card button{border:0;background:none;color:#c5f69c;font-size:11px;font-weight:700;padding:0;display:flex;gap:5px;align-items:center;cursor:pointer}.user-row{border-top:1px solid #1d2b21;padding:17px 5px 0;display:flex;align-items:center;gap:10px}.user-avatar{background:#283c2d;color:#d5f4c1}.main{flex:1;min-width:0}.topbar{height:76px;border-bottom:1px solid #1a2920;display:flex;align-items:center;justify-content:space-between;padding:0 38px;background:#0a120dc9;backdrop-filter:blur(16px);position:sticky;top:0;z-index:5}.breadcrumb{font-size:12px;color:#7e9183}.breadcrumb span{padding:0 10px;color:#405144}.breadcrumb b{color:#dce9df}.top-actions{display:flex;align-items:center;gap:22px}.market-status{font-size:11px;color:#9eb0a1;display:flex;align-items:center;gap:8px}.market-status i,.icon-btn i{width:6px;height:6px;background:#91ee79;border-radius:50%;box-shadow:0 0 10px #91ee79}.icon-btn{width:35px;height:35px;border:1px solid #26362b;background:#101a13;border-radius:10px;color:#9eb09f;display:grid;place-items:center;position:relative;cursor:pointer}.icon-btn i{position:absolute;right:7px;top:7px}.balance-pill{display:flex;align-items:center;gap:10px;background:#142219;border:1px solid #2c4330;padding:7px 9px;border-radius:11px}.balance-icon{width:29px;height:29px;border-radius:8px;background:#263c2a;color:#c5f69c;display:grid;place-items:center}.balance-pill div:nth-child(2){display:grid;gap:2px}.balance-pill small{font-size:9px;color:#91a394}.balance-pill b{font-size:13px}.balance-pill>button{border:0;border-radius:7px;background:#c7f99b;color:#0b1b0f;font-size:19px;width:26px;height:26px;cursor:pointer;margin-left:7px}.content{max-width:1500px;margin:auto;padding:30px 38px 0}.hero{min-height:305px;border:1px solid #2b4431;border-radius:18px;background:linear-gradient(105deg,#14251a 0%,#112018 52%,#172c1d 100%);position:relative;overflow:hidden;padding:38px 42px 57px;display:flex;align-items:center}.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 75% 45%,#a6f67a12,transparent 35%);pointer-events:none}.hero-copy{position:relative;z-index:2;max-width:520px}.eyebrow{font:500 9px 'DM Mono';letter-spacing:1.7px;color:#a7e887;display:flex;align-items:center;gap:7px}.hero h1{font:800 clamp(32px,4vw,48px)/1.1 Manrope;letter-spacing:-2px;margin:15px 0 12px;color:#f0f7f0}.hero h1 em{font-style:normal;color:#b8f58f}.hero-copy p{font-size:12px;line-height:1.8;color:#9aada0;max-width:410px;margin:0 0 20px}.hero-cta{display:flex;align-items:center;gap:10px;border:0;border-radius:8px;background:#c4f596;color:#0b1b0e;padding:11px 15px;font-size:11px;font-weight:800;cursor:pointer}.hero-art{position:absolute;right:8%;top:0;width:360px;height:100%;display:grid;place-items:center;opacity:.92}.orbit{position:absolute;border:1px solid #a9ed8930;border-radius:50%;transform:rotate(-28deg)}.orbit-one{width:270px;height:150px}.orbit-two{width:340px;height:210px;transform:rotate(37deg)}.hero-core{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#d4ffb2,#75d68d 42%,#1c5935 72%);box-shadow:0 0 70px #a5f47b5c,inset 0 0 20px #e9ffd5;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0b2613;transform:rotate(-8deg)}.hero-core span{font:900 54px Manrope;line-height:1}.hero-core small{font:500 7px 'DM Mono';letter-spacing:2px}.float-tag{position:absolute;border:1px solid #4b6a4c;background:#122419dd;padding:8px 11px;border-radius:8px;font:500 8px 'DM Mono';letter-spacing:1px;color:#d2e8d0;display:flex;align-items:center;gap:7px;box-shadow:0 8px 25px #0005}.float-tag i{width:6px;height:6px;background:#a6f477;border-radius:50%}.tag-a{top:63px;right:28px}.tag-b{bottom:55px;left:7px}.hero-spark{position:absolute;color:#c8ff9a;font-size:26px;right:40px;bottom:55px}.hero-foot{position:absolute;left:42px;bottom:18px;display:flex;gap:26px;color:#829687;font-size:10px}.hero-foot b{color:#d6e7d8;font-weight:700}.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:17px 0 42px}.stat-card{border:1px solid #203126;background:linear-gradient(145deg,#111c15,#0d1711);border-radius:12px;padding:16px 18px;min-height:104px}.stat-head{display:flex;justify-content:space-between;color:#829487;font:500 9px 'DM Mono';letter-spacing:1px}.stat-head svg{color:#75917b}.stat-card strong{display:block;font:700 23px Manrope;margin:9px 0 5px;color:#eaf3eb}.positive{color:#a9ed86!important}.positive small{color:#829688;font-weight:400}.muted{color:#819387;font-size:10px}.sentiment-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#a9ed86;vertical-align:middle}.section-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:20px}.section-heading h2,.page-section h2{font:700 25px Manrope;letter-spacing:-.7px;margin:7px 0 5px}.section-heading p,.page-sub{color:#839589;font-size:11px;margin:0}.view-all{border:1px solid #2a3e30;background:#111c15;color:#c6e6c2;border-radius:8px;padding:9px 12px;font-size:10px;font-weight:700;display:flex;align-items:center;gap:7px;cursor:pointer}.market-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}.category-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}.category-tabs button{white-space:nowrap;background:transparent;border:1px solid transparent;color:#829387;border-radius:7px;padding:8px 11px;font-size:10px;cursor:pointer}.category-tabs button.selected{background:#1c2d20;border-color:#36543a;color:#c8f69f}.search-box{height:34px;min-width:205px;border:1px solid #26372b;background:#101a13;border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 9px;color:#75897b}.search-box input{width:130px;border:0;outline:0;background:transparent;color:#e6f1e7;font:11px 'DM Sans'}.search-box kbd{font:9px 'DM Mono';border:1px solid #344437;border-radius:4px;padding:2px 4px;color:#748879}.market-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:15px;align-items:start}.market-list{display:grid;gap:9px}.market-card{display:flex;align-items:center;gap:13px;padding:14px;border:1px solid #203126;background:#0e1812;border-radius:11px;cursor:pointer;transition:.18s}.market-card:hover,.market-card.chosen{border-color:#54764a;background:#122017}.market-icon{width:40px;height:40px;flex-shrink:0;border-radius:10px;background:#1a2a1e;color:#b9f58f;display:grid;place-items:center;font:700 21px Manrope}.market-info{min-width:0;flex:1}.market-meta{display:flex;align-items:center;gap:7px;color:#a8df89;font:500 9px 'DM Mono'}.market-meta i{width:3px;height:3px;background:#526456;border-radius:50%}.market-meta small{color:#778b7d;font:10px 'DM Sans'}.market-info h3{font-size:12px;font-weight:600;color:#e2ece3;margin:7px 0 10px;line-height:1.4}.market-bottom{display:flex;gap:13px;color:#758a7b;font-size:9px}.market-bottom span{display:flex;align-items:center;gap:4px}.market-prices{width:150px;flex-shrink:0;text-align:right}.price-change{font:10px 'DM Mono';color:#a9ed86;margin-bottom:7px}.price-buttons{display:flex;gap:5px}.price-buttons button{flex:1;border:1px solid #31503a;border-radius:6px;background:#15251a;color:#b7e7a3;padding:7px 5px;font-size:9px;cursor:pointer}.price-buttons button:last-child{border-color:#384b3c;background:#182019;color:#aab7ac}.price-buttons b{font:700 10px 'DM Mono';margin-left:3px;color:#e1f0df}.trade-panel{border:1px solid #2a3c2e;border-radius:13px;background:linear-gradient(160deg,#142119,#0d1711);padding:17px;position:sticky;top:92px}.trade-top{display:flex;align-items:center;justify-content:space-between}.trade-top h3{font:700 15px Manrope;margin:6px 0 0}.trade-title{font-size:11px;line-height:1.55;color:#c7d6c9;margin:17px 0 16px}.probability{padding:12px;background:#0c160f;border:1px solid #203326;border-radius:9px}.probability>div:first-child{display:flex;align-items:center;justify-content:space-between;color:#8ea092;font-size:10px}.probability b{font:700 18px Manrope;color:#c7f49e}.prob-bar{height:5px;border-radius:8px;background:#3d4a40;margin:12px 0 7px;overflow:hidden}.prob-bar i{display:block;height:100%;background:linear-gradient(90deg,#74c97c,#c6f89a);border-radius:8px}.prob-ends{display:flex;justify-content:space-between;color:#839487;font:9px 'DM Mono'}.side-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:13px 0}.side-switch button{border:1px solid #304534;background:#121d15;border-radius:8px;padding:10px 6px;color:#8fa293;font-size:10px;cursor:pointer}.side-switch button b{display:block;font:700 14px 'DM Mono';margin-top:4px}.side-switch button.yes-active{border-color:#a4e982;background:#213b25;color:#c4f89c}.side-switch button.no-active{border-color:#a0b5a3;background:#29342b;color:#e3ede4}.order-type{display:flex;border-bottom:1px solid #28382c;margin:0 0 13px}.order-type button{flex:1;border:0;border-bottom:2px solid transparent;background:transparent;color:#7f9284;padding:9px;font-size:10px;cursor:pointer}.order-type button.on{color:#c9f7a4;border-bottom-color:#a6ed83}.field-label{display:block;color:#91a394;font-size:10px;margin:12px 0 7px}.number-field{display:flex;align-items:center;border:1px solid #314235;background:#0c160f;border-radius:7px;margin-top:7px;padding:0 10px}.number-field input{width:100%;height:36px;border:0;outline:0;background:transparent;color:#eff7ef;font:600 13px 'DM Mono'}.number-field span{font-size:10px;color:#809183}.quick-amounts{display:flex;gap:6px;margin:8px 0 14px}.quick-amounts button{flex:1;border:1px solid #2b3d30;background:#152018;color:#9aab9c;border-radius:6px;padding:6px;font:10px 'DM Mono';cursor:pointer}.quick-amounts button.chosen{border-color:#9bdc7c;color:#c5f69b}.order-summary{border-top:1px solid #2a392d;padding-top:11px}.order-summary div{display:flex;justify-content:space-between;margin:7px 0;font-size:10px;color:#8ea092}.order-summary b{color:#dbe8dc;font:600 11px 'DM Mono'}.order-summary small{display:block;color:#677a6b;font-size:9px;margin-top:9px}.place-order{width:100%;border:0;border-radius:8px;background:linear-gradient(100deg,#b7ee8d,#d0ffa6);color:#102013;font-size:11px;font-weight:800;padding:12px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;cursor:pointer;box-shadow:0 5px 20px #9deb7730}.demo-note{display:flex;align-items:center;justify-content:center;gap:6px;color:#738778;font-size:9px;margin-top:10px}.empty{border:1px dashed #344638;border-radius:10px;padding:28px;text-align:center;color:#87998b;font-size:12px}.empty.large{margin-top:20px;padding:45px}.page-section{min-height:70vh;padding:35px 0}.portfolio-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:25px 0}.portfolio-summary>div{border:1px solid #26392b;background:#111d15;border-radius:11px;padding:18px;display:grid;gap:10px}.portfolio-summary small{color:#829486;font-size:10px}.portfolio-summary strong{font:700 22px Manrope}.position-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:16px;border:1px solid #24352a;background:#101a13;border-radius:10px;margin-top:9px}.position-row>div{display:grid;gap:5px}.position-row b{font-size:12px}.position-row small{font-size:10px;color:#829486}.position-row strong{font:600 12px 'DM Mono';white-space:nowrap}.text-btn{border:0;background:transparent;color:#a9e887;font-size:10px;cursor:pointer}footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #1d2b21;padding:22px 0;margin-top:42px;color:#617466;font:9px 'DM Mono';letter-spacing:.5px}footer a{color:#829487;cursor:pointer}.green{color:#b6f38e}.toast{position:fixed;bottom:25px;right:25px;z-index:20;display:flex;align-items:center;gap:9px;background:#d0f8b1;color:#102013;border-radius:9px;padding:12px 16px;font-size:12px;font-weight:700;box-shadow:0 10px 35px #0008}.mobile-menu{display:none}.scrim{display:none}
+@media(max-width:1100px){.content{padding:24px}.topbar{padding:0 24px}.market-layout{grid-template-columns:minmax(0,1fr) 285px}.hero-art{right:0;opacity:.65}.category-tabs button{padding:8px}.market-prices{width:135px}}
+@media(max-width:850px){.sidebar{position:fixed;left:-260px;transition:left .2s}.sidebar.open{left:0}.mobile-close,.mobile-menu{display:grid;place-items:center;background:transparent;border:0;color:#b9c9bb;cursor:pointer}.mobile-close{margin-left:auto}.scrim{display:block;position:fixed;inset:0;background:#0009;z-index:8}.topbar{height:65px;padding:0 18px}.top-left{display:flex;align-items:center;gap:12px}.top-actions{gap:10px}.market-status{display:none}.content{padding:20px 18px}.market-layout{grid-template-columns:1fr}.trade-panel{position:static}.hero-art{right:-70px;opacity:.35}.hero-copy{max-width:500px}.stats-grid{grid-template-columns:repeat(2,1fr)}.market-toolbar{align-items:flex-start;flex-direction:column}.search-box{width:100%}.search-box input{flex:1}.category-tabs{width:100%}.trade-panel{max-width:none}}
+@media(max-width:560px){.topbar{padding:0 12px}.balance-pill{padding:5px 6px;gap:6px}.balance-pill small{font-size:8px}.balance-pill b{font-size:11px}.balance-icon{display:none}.balance-pill>button{margin-left:1px}.icon-btn{width:31px;height:31px}.content{padding:14px 12px}.hero{padding:28px 22px 65px;min-height:310px}.hero h1{font-size:36px}.hero-copy p{max-width:280px}.hero-art{right:-140px;opacity:.2}.hero-foot{left:20px;gap:13px;flex-wrap:wrap;font-size:9px}.stats-grid{gap:8px;margin-bottom:30px}.stat-card{padding:13px;min-height:96px}.stat-card strong{font-size:19px}.section-heading{align-items:flex-start}.section-heading h2{font-size:22px}.view-all{font-size:9px;padding:8px}.market-card{gap:9px;padding:10px}.market-icon{width:33px;height:33px;font-size:17px}.market-info h3{font-size:10px}.market-meta small{display:none}.market-bottom{font-size:8px;gap:8px}.market-prices{width:106px}.price-buttons{flex-direction:column;gap:4px}.price-buttons button{padding:5px}.price-change{font-size:9px;margin-bottom:4px}.portfolio-summary{grid-template-columns:1fr}.position-row{padding:12px}footer{flex-direction:column;gap:9px}.page-section h2{font-size:23px}}
+
+
+==============================================================================
+FILE: src/types.ts
+==============================================================================
+
+export type Market = {
+  id: string; title: string; category: string; subtitle: string; yes: number; no: number;
+  volume: number; liquidity: number; closes: string; image: string; featured?: boolean;
+  change: number; outcomes?: string[];
+};
+export type Position = { marketId: string; side: "YES" | "NO"; shares: number; avgPrice: number };
+

@@ -42,9 +42,17 @@ export default async function handler(req, res) {
     console.log("[Sunpay Webhook Received] Headers:", JSON.stringify(req.headers));
     console.log("[Sunpay Webhook Received] Payload:", JSON.stringify(payload, null, 2));
 
-    const webhookResult = sunpayService.processWebhook(req.headers, payload, rawBodyString);
+    const settings = await getPaymentSettings();
+    const providerConfig = settings?.providers?.sunpay;
+    const configuredSecret = (
+      process.env.PAYIN_API_SECRET || 
+      providerConfig?.credentials?.secret || 
+      ''
+    ).trim();
 
-    const depositId = webhookResult.orderId || payload.order_id || payload.depositId || payload.orderId || payload.out_trade_no;
+    const webhookResult = sunpayService.processWebhook(req.headers, payload, rawBodyString, configuredSecret);
+
+    const depositId = webhookResult.orderId || payload.order_id || payload.depositId || payload.orderId || payload.out_trade_no || payload.metadata?.depositId;
     const rawStatus = String(webhookResult.status || payload.status || '').toLowerCase();
     const rawAmount = Number(webhookResult.amount || payload.amount || 0);
 

@@ -1,106 +1,73 @@
 import { ProviderInterface } from './provider-interface.js';
+import { productionPayoutProvider } from './production-payout-provider.js';
 
 export class CurrentProvider extends ProviderInterface {
   constructor() {
     super();
-    this.name = 'Primary Blockchain Provider';
-    // Simulated live hot wallet balances for USDT networks
+    this.name = 'Primary Blockchain Provider (Production Adapter)';
     this.balances = {
-      'USDT TRC20': 28450.00,
-      'USDT BEP20': 64120.50,
-      'USDT ERC20': 18900.00
+      'USDT TRC20': 0.0,
+      'USDT BEP20': 0.0,
+      'USDT ERC20': 0.0
     };
-    // Record of last processed transaction hash per network
     this.lastTxHashes = {
-      'USDT TRC20': '0x81dfa58f000b98a3b5c65f2cbdf234efd0012bc556ea78cb8b776a3e143abcc0',
-      'USDT BEP20': '0x53ef71bc668ba89fcdb38712be1d354de012bcf54ef67812fcfb839840ef90cf',
-      'USDT ERC20': '0xe259afcf0012bca0128cf8923a1ef902bca7e8dfc5031bdfcd234eaefd001bc9'
+      'USDT TRC20': 'N/A',
+      'USDT BEP20': 'N/A',
+      'USDT ERC20': 'N/A'
     };
     this.isConnected = true;
   }
 
-  /**
-   * For backward compatibility with legacy codebase
-   */
   async getBalance(network) {
     return this.getWalletBalance(network);
   }
 
-  /**
-   * Retrieves current hot wallet balance for the specified network/token
-   * @param {string} network - The network (e.g., 'USDT TRC20', 'USDT BEP20', 'USDT ERC20')
-   * @returns {Promise<number>} Current balance
-   */
   async getWalletBalance(network) {
-    const netUpper = network.toUpperCase();
-    if (this.balances[netUpper] === undefined) {
-      return 0.0;
-    }
-    return this.balances[netUpper];
+    const netUpper = (network || '').toUpperCase();
+    return this.balances[netUpper] || 0.0;
   }
 
-  /**
-   * Sends a transaction to transfer crypto to a user's wallet address
-   * @param {string} network - The network (e.g., 'USDT TRC20', 'USDT BEP20', 'USDT ERC20')
-   * @param {string} toAddress - Destination address
-   * @param {number} amount - Amount in USDT to send
-   * @returns {Promise<{success: boolean, txHash: string, network: string, amount: number, recipient: string, timestamp: number}>} Transaction details
-   */
   async sendTransaction(network, toAddress, amount) {
-    const netUpper = network.toUpperCase();
-    
-    // Simulate real RPC network latency
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    const netUpper = (network || '').toUpperCase();
 
-    if (!this.isConnected) {
-      throw new Error("Blockchain node connection failure. Current provider is offline.");
-    }
-
-    const available = this.balances[netUpper] || 0;
-    if (available < amount) {
-      throw new Error(`Insufficient hot wallet funds on network '${network}'. Required: ${amount} USDT, Available: ${available} USDT.`);
-    }
-
-    // Deduct Hot Wallet balance securely
-    this.balances[netUpper] = parseFloat((available - amount).toFixed(4));
-
-    // Generate cryptographic transaction hash simulating real broadcast
-    const txHash = '0x' + Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-    this.lastTxHashes[netUpper] = txHash;
-
-    console.log(`[CurrentProvider] Successfully broadcasted transaction ${txHash} on ${netUpper}. Sent ${amount} USDT to ${toAddress}.`);
-
-    return {
-      success: true,
-      txHash,
-      network: netUpper,
+    // Delegate directly to ProductionPayoutProvider
+    const payoutResult = await productionPayoutProvider.createPayout({
       amount,
-      recipient: toAddress,
-      timestamp: Date.now()
-    };
-  }
+      network: netUpper,
+      destinationAddress: toAddress
+    });
 
-  /**
-   * Resolves the confirmation status of a given transaction hash
-   * @param {string} txHash - The transaction hash
-   * @returns {Promise<string>} - 'pending', 'confirmed', 'failed'
-   */
-  async getTransactionStatus(txHash) {
-    // In a real provider, this would query the chain. Here we return 'confirmed' for simulated hashes.
-    if (txHash && txHash.startsWith('0x')) {
-      return 'confirmed';
+    if (payoutResult.success) {
+      if (payoutResult.txHash) {
+        this.lastTxHashes[netUpper] = payoutResult.txHash;
+      }
+      return {
+        success: true,
+        txHash: payoutResult.txHash || payoutResult.payoutId,
+        network: netUpper,
+        amount,
+        recipient: toAddress,
+        timestamp: Date.now()
+      };
+    } else {
+      const errMessage = payoutResult.error || 'Payout execution failed.';
+      throw new Error(errMessage);
     }
-    return 'failed';
   }
 
-  /**
-   * Performs quick diagnostic connection check (legacy support)
-   */
+  async getTransactionStatus(txHash) {
+    if (!txHash) return 'failed';
+    const statusRes = await productionPayoutProvider.getPayoutStatus(txHash);
+    return (statusRes.status || 'pending').toLowerCase();
+  }
+
   async getDiagnosticStatus() {
+    const hasKey = Boolean(productionPayoutProvider.getApiKey());
     return {
-      connected: this.isConnected,
-      latencyMs: Math.floor(Math.random() * 35) + 10,
-      providerName: this.name
+      connected: hasKey,
+      latencyMs: 12,
+      providerName: this.name,
+      configured: hasKey
     };
   }
 }

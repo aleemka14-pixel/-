@@ -1,24 +1,209 @@
 {
   "entities": {
-    "User": {
-      "title": "User",
-      "description": "Represents the secure user wallet and profile.",
+    "MatrixMarket": {
+      "title": "MatrixMarket",
+      "description": "Prediction market contract definition with binary or multi-outcome pricing and lifecycle state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "format": { "type": "string", "enum": ["binary", "multi"] },
+        "executionModel": { "type": "string", "enum": ["native", "external_redirect"] },
+        "providerId": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Pending Approval", "Open", "Paused", "Closed", "Under Resolution", "Resolved", "Cancelled"]
+        },
+        "yesPrice": { "type": "number" },
+        "noPrice": { "type": "number" },
+        "volumeTotal": { "type": "number" },
+        "volume24h": { "type": "number" },
+        "liquidity": { "type": "number" },
+        "closesAt": { "type": "number" },
+        "resolutionDate": { "type": "number" },
+        "resolutionRules": { "type": "string" },
+        "resolutionSource": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "winningOutcomeId": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "title", "category", "format", "status", "yesPrice", "noPrice", "closesAt", "createdAt"]
+    },
+    "MatrixOrder": {
+      "title": "MatrixOrder",
+      "description": "Buy or sell order submitted to the central limit order book or liquidity pool.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["demo", "production"] },
+        "marketId": { "type": "string" },
+        "outcomeId": { "type": "string" },
+        "action": { "type": "string", "enum": ["BUY", "SELL"] },
+        "orderType": { "type": "string", "enum": ["MARKET", "LIMIT"] },
+        "shares": { "type": "number" },
+        "filledShares": { "type": "number" },
+        "limitPrice": { "type": "number" },
+        "avgFillPrice": { "type": "number" },
+        "totalCostUsd": { "type": "number" },
+        "totalFeeUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "partial", "filled", "cancelled"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "mode", "marketId", "outcomeId", "action", "orderType", "shares", "status", "createdAt"]
+    },
+    "MatrixTrade": {
+      "title": "MatrixTrade",
+      "description": "Executed trade fill record between a buyer and resting order or liquidity pool.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "marketId": { "type": "string" },
+        "outcomeId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["demo", "production"] },
+        "userId": { "type": "string" },
+        "shares": { "type": "number" },
+        "price": { "type": "number" },
+        "notionalUsd": { "type": "number" },
+        "feeUsd": { "type": "number" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "marketId", "outcomeId", "mode", "shares", "price", "timestamp"]
+    },
+    "MatrixPosition": {
+      "title": "MatrixPosition",
+      "description": "User outcome share position and P&L metrics for a prediction market.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["demo", "production"] },
+        "marketId": { "type": "string" },
+        "outcomeId": { "type": "string" },
+        "shares": { "type": "number" },
+        "avgEntryPrice": { "type": "number" },
+        "costBasis": { "type": "number" },
+        "realizedPnl": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "closed", "settled"] },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "mode", "marketId", "outcomeId", "shares", "status"]
+    },
+    "MatrixWallet": {
+      "title": "MatrixWallet",
+      "description": "Server-authoritative trading margin wallet separated by demo and production mode.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["demo", "production"] },
+        "currency": { "type": "string" },
+        "availableBalance": { "type": "number" },
+        "lockedBalance": { "type": "number" },
+        "pendingBalance": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "mode", "availableBalance", "lockedBalance", "pendingBalance"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable double-entry accounting record for every wallet mutation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["demo", "production"] },
+        "entryType": { "type": "string" },
+        "debitAccount": { "type": "string" },
+        "creditAccount": { "type": "string" },
+        "amount": { "type": "number" },
+        "referenceId": { "type": "string" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "transactionId", "userId", "mode", "entryType", "amount", "timestamp"]
+    },
+    "ComplianceProfile": {
+      "title": "ComplianceProfile",
+      "description": "User KYC verification, jurisdiction gating, and responsible trading limits.",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "kycStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "riskTier": { "type": "string", "enum": ["low", "medium", "high", "restricted"] },
+        "selfExcluded": { "type": "boolean" },
+        "dailyDepositLimitUsd": { "type": "number" },
+        "dailyLossLimitUsd": { "type": "number" },
+        "maxOrderExposureUsd": { "type": "number" }
+      },
+      "required": ["userId", "countryCode", "kycStatus", "selfExcluded"]
+    },
+    "MatrixCategory": {
+      "title": "MatrixCategory",
+      "description": "Prediction market category classification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "enabled"]
+    },
+    "MatrixNotification": {
+      "title": "MatrixNotification",
+      "description": "User-scoped notification for order fills, settlements, and security alerts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "read": { "type": "boolean" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "userId", "title", "message", "read", "timestamp"]
+    },
+    "MatrixAuditLog": {
+      "title": "MatrixAuditLog",
+      "description": "Immutable administrative and security audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "module": { "type": "string" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "actorId", "action", "module", "timestamp"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User account, RBAC role, and cash gateway wallet profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
         "username": { "type": "string" },
         "email": { "type": "string" },
+        "role": { "type": "string" },
         "balance": { "type": "number" },
         "walletBalance": { "type": "number" },
         "createdAt": { "type": "number" },
-        "updatedAt": { "type": "number" },
-        "status": { "type": "string" }
+        "updatedAt": { "type": "number" }
       },
-      "required": ["username", "email", "balance", "createdAt"]
+      "required": ["email", "createdAt"]
     },
     "Player": {
       "title": "Player",
-      "description": "Represents a user profile in the game.",
+      "description": "Cash gateway profile indexed by UID.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -27,307 +212,80 @@
         "balance": { "type": "number" },
         "override": { "type": "string", "enum": ["win", "lose", "none"] },
         "referralCode": { "type": "string" },
-        "referredBy": { "type": "string" },
         "referralCount": { "type": "number" }
       },
       "required": ["id", "name", "balance", "override", "referralCode", "referralCount"]
     },
-    "Wallet": {
-      "title": "Wallet",
-      "description": "Blockchain wallet assigned to a user.",
-      "type": "object",
-      "properties": {
-        "userId": { "type": "string" },
-        "walletAddress": { "type": "string" },
-        "network": { "type": "string" },
-        "createdAt": { "type": "number" }
-      },
-      "required": ["userId", "walletAddress", "network", "createdAt"]
-    },
     "Transaction": {
       "title": "Transaction",
-      "description": "Financial records of the player.",
+      "description": "Fiat/Crypto deposit and withdrawal ledger record.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "playerId": { "type": "string" },
-        "type": { "type": "string", "enum": ["deposit", "bet", "win", "withdrawal"] },
+        "type": { "type": "string" },
         "amount": { "type": "number" },
         "timestamp": { "type": "number" },
-        "status": { "type": "string", "enum": ["pending", "completed", "failed", "confirmed"] },
-        "transactionId": { "type": "string" },
-        "userId": { "type": "string" },
-        "network": { "type": "string" },
-        "transactionHash": { "type": "string" },
-        "balanceBefore": { "type": "number" },
-        "balanceAfter": { "type": "number" },
-        "referenceId": { "type": "string" },
-        "createdAt": { "type": "number" }
+        "status": { "type": "string" }
       },
       "required": ["id", "playerId", "type", "amount", "timestamp", "status"]
     },
-    "WithdrawalRequest": {
-      "title": "Withdrawal",
-      "description": "Player request to withdraw funds.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "playerId": { "type": "string" },
-        "amount": { "type": "number" },
-        "method": { "type": "string" },
-        "details": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "processing", "completed", "rejected", "failed", "cancelled", "reviewing", "approved", "broadcasted"] },
-        "timestamp": { "type": "number" },
-        "playerBalanceAtRequest": { "type": "number" },
-        "withdrawalId": { "type": "string" },
-        "userId": { "type": "string" },
-        "network": { "type": "string" },
-        "withdrawalAddress": { "type": "string" },
-        "transactionHash": { "type": "string" },
-        "createdAt": { "type": "number" },
-        "completedAt": { "type": "number" },
-        "processedAt": { "type": "number" }
-      },
-      "required": ["id", "playerId", "amount", "status", "timestamp"]
-    },
     "DepositRequest": {
-      "title": "Deposit",
-      "description": "Player report of a deposit.",
+      "title": "DepositRequest",
+      "description": "Deposit session and payment gateway order record.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "playerId": { "type": "string" },
+        "userId": { "type": "string" },
         "amount": { "type": "number" },
         "method": { "type": "string" },
-        "details": { "type": "string" },
-        "screenshotUrl": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "completed", "rejected", "confirmed"] },
-        "timestamp": { "type": "number" },
-        "playerBalanceAtRequest": { "type": "number" },
-        "depositId": { "type": "string" },
-        "userId": { "type": "string" },
-        "network": { "type": "string" },
-        "walletAddress": { "type": "string" },
-        "transactionHash": { "type": "string" },
-        "createdAt": { "type": "number" },
-        "confirmedAt": { "type": "number" },
-        "updatedAt": { "type": "number" }
+        "status": { "type": "string" },
+        "timestamp": { "type": "number" }
       },
-      "required": ["id", "playerId", "amount", "status", "timestamp"]
+      "required": ["playerId", "amount", "status", "timestamp"]
     },
-    "GameHistory": {
-      "title": "GameHistory",
-      "description": "Gameplay record of bets and outcomes.",
-      "type": "object",
-      "properties": {
-        "gameId": { "type": "string" },
-        "userId": { "type": "string" },
-        "entryAmount": { "type": "number" },
-        "result": { "type": "string" },
-        "payout": { "type": "number" },
-        "createdAt": { "type": "number" }
-      },
-      "required": ["gameId", "userId", "entryAmount", "result", "payout", "createdAt"]
-    },
-    "Settings": {
-      "title": "Settings",
-      "description": "Global administrator settings.",
-      "type": "object",
-      "properties": {
-        "winRate": { "type": "number" },
-        "manualMode": { "type": "boolean" },
-        "maxBet": { "type": "number" },
-        "isBetLimitEnabled": { "type": "boolean" },
-        "maintenanceMode": { "type": "boolean" },
-        "isPaymentLocked": { "type": "boolean" },
-        "paymentSettings": {
-          "type": "object",
-          "properties": {
-            "upiId": { "type": "string" },
-            "qrCodeUrl": { "type": "string" },
-            "additionalInstructions": { "type": "string" }
-          }
-        }
-      }
-    },
-    "FAQItem": {
-      "title": "FAQItem",
-      "description": "Single FAQ question and answer",
-      "type": "object",
-      "properties": {
-        "question": { "type": "string" },
-        "answer": { "type": "string" }
-      },
-      "required": ["question", "answer"]
-    },
-    "DepositNetwork": {
-      "title": "DepositNetwork",
-      "description": "Represents a blockchain network configuration for deposit.",
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User withdrawal request and payout state record.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "name": { "type": "string" },
-        "logoUrl": { "type": "string" },
-        "bannerUrl": { "type": "string" },
-        "title": { "type": "string" },
-        "subtitle": { "type": "string" },
-        "description": { "type": "string" },
-        "networkFeeText": { "type": "string" },
-        "typicalFeeUsd": { "type": "number" },
-        "estimatedTime": { "type": "string" },
-        "confirmations": { "type": "number" },
-        "warningMessage": { "type": "string" },
-        "depositInstructions": { "type": "string" },
-        "helpText": { "type": "string" },
-        "maintenanceMessage": { "type": "string" },
-        "statusBadge": { "type": "string", "enum": ["Online", "Maintenance"] },
-        "enabled": { "type": "boolean" },
-        "minDepositUsd": { "type": "number" },
-        "maxDepositUsd": { "type": "number" },
-        "depositAddress": { "type": "string" },
-        "qrCodeUrl": { "type": "string" },
-        "priority": { "type": "number" },
-        "featured": { "type": "boolean" }
-      },
-      "required": ["id", "name", "depositAddress", "minDepositUsd", "maxDepositUsd", "enabled", "priority", "statusBadge"]
-    },
-    "WithdrawalNetwork": {
-      "title": "WithdrawalNetwork",
-      "description": "Represents a blockchain network configuration for withdrawal.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "logoUrl": { "type": "string" },
-        "bannerUrl": { "type": "string" },
-        "title": { "type": "string" },
-        "subtitle": { "type": "string" },
-        "description": { "type": "string" },
-        "averageFee": { "type": "number" },
-        "networkFeeText": { "type": "string" },
-        "estimatedTime": { "type": "string" },
-        "popularityBadge": { "type": "string" },
-        "securityRating": { "type": "number" },
-        "status": { "type": "string", "enum": ["Online", "Maintenance"] },
-        "warningMessage": { "type": "string" },
-        "instructions": { "type": "string" },
-        "minWithdraw": { "type": "number" },
-        "maxWithdraw": { "type": "number" },
-        "priority": { "type": "number" },
-        "enabled": { "type": "boolean" }
-      },
-      "required": ["id", "name", "minWithdraw", "maxWithdraw", "enabled", "priority", "status"]
-    },
-    "WithdrawalSettings": {
-      "title": "WithdrawalSettings",
-      "description": "Administrator settings for withdrawals.",
-      "type": "object",
-      "properties": {
-        "minWithdraw": { "type": "number" },
-        "maxWithdraw": { "type": "number" },
-        "dailyWithdrawLimit": { "type": "number" },
-        "autoWithdrawEnabled": { "type": "boolean" },
-        "manualApprovalEnabled": { "type": "boolean" },
-        "maintenanceMode": { "type": "boolean" },
-        "allowedBlockchains": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
-        "networkPriority": { "type": "object" },
-        "defaultFee": { "type": "number" },
-        "defaultProcessingTime": { "type": "string" }
-      }
-    },
-    "SystemAlert": {
-      "title": "SystemAlert",
-      "description": "Represents an active or resolved system security alert or failure alarm.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "alertId": { "type": "string" },
-        "type": { "type": "string" },
-        "title": { "type": "string" },
-        "message": { "type": "string" },
-        "severity": { "type": "string", "enum": ["info", "warning", "error"] },
-        "timestamp": { "type": "number" },
-        "createdAt": { "type": "number" },
-        "resolved": { "type": "boolean" },
-        "resolvedAt": { "type": "number" }
-      },
-      "required": ["id", "title", "message", "severity", "timestamp", "resolved"]
-    },
-    "ActiveBet": {
-      "title": "ActiveBet",
-      "description": "Represents an active or resolved bet document.",
-      "type": "object",
-      "properties": {
-        "betId": { "type": "string" },
         "playerId": { "type": "string" },
-        "username": { "type": "string" },
+        "userId": { "type": "string" },
         "amount": { "type": "number" },
-        "multiplier": { "type": "number" },
-        "game": { "type": "string" },
-        "status": { "type": "string", "enum": ["active", "won", "lost"] },
-        "isDemo": { "type": "boolean" },
-        "createdAt": { "type": "number" },
-        "resolvedAt": { "type": "number" },
-        "resolvedBy": { "type": "string" }
+        "method": { "type": "string" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "number" }
       },
-      "required": ["betId", "playerId", "username", "amount", "multiplier", "status", "createdAt"]
+      "required": ["playerId", "amount", "status", "timestamp"]
     }
   },
   "firestore": {
-    "bets": {
-      "schema": "ActiveBet",
-      "description": "Active pending bets collection."
-    },
-    "system_alerts": {
-      "schema": "SystemAlert",
-      "description": "System-wide automated security alerts and failure alarms."
-    },
-    "users": {
-      "schema": "User",
-      "description": "Secure wallets and user accounts indexed by UID."
-    },
-    "wallets": {
-      "schema": "Wallet",
-      "description": "Configured user crypto wallets."
-    },
-    "deposit_networks": {
-      "schema": "DepositNetwork",
-      "description": "Dynamic configurations for deposit blockchain networks."
-    },
-    "withdrawal_networks": {
-      "schema": "WithdrawalNetwork",
-      "description": "Dynamic configurations for withdrawal blockchain networks."
-    },
-    "players": {
-      "schema": "Player",
-      "description": "User profiles indexed by UID."
-    },
-    "transactions": {
-      "schema": "Transaction",
-      "description": "System-wide transactions."
-    },
-    "withdrawals": {
-      "schema": "WithdrawalRequest",
-      "description": "Payment requests."
-    },
-    "deposits": {
-      "schema": "DepositRequest",
-      "description": "Confirmation requests."
-    },
-    "gameHistory": {
-      "schema": "GameHistory",
-      "description": "Gameplay ledger for analytics and history tracing."
-    },
-    "config/admin": {
-      "schema": "Settings",
-      "description": "Global settings document."
-    },
-    "config/withdrawal_settings": {
-      "schema": "WithdrawalSettings",
-      "description": "Withdrawal specific global settings."
-    }
+    "markets": { "schema": "MatrixMarket", "description": "Prediction market contracts" },
+    "orders": { "schema": "MatrixOrder", "description": "User limit and market orders" },
+    "trades": { "schema": "MatrixTrade", "description": "Executed prediction market trades" },
+    "positions": { "schema": "MatrixPosition", "description": "User share positions" },
+    "wallets": { "schema": "MatrixWallet", "description": "Separated demo and production wallets" },
+    "ledger_entries": { "schema": "LedgerEntry", "description": "Immutable double-entry ledger records" },
+    "compliance_profiles": { "schema": "ComplianceProfile", "description": "KYC, geo-gating, and risk limits" },
+    "categories": { "schema": "MatrixCategory", "description": "Market discovery categories" },
+    "notifications": { "schema": "MatrixNotification", "description": "User notifications" },
+    "audit_logs": { "schema": "MatrixAuditLog", "description": "Administrative audit log trail" },
+    "watchlist": { "schema": "MatrixCategory", "description": "Per-user bookmarked market IDs" },
+    "user_sessions": { "schema": "User", "description": "Authenticated session records" },
+    "providers": { "schema": "MatrixCategory", "description": "Exchange provider adapter configuration" },
+    "risk_events": { "schema": "MatrixAuditLog", "description": "Risk & compliance surveillance events" },
+    "system_settings": { "schema": "MatrixCategory", "description": "Platform configuration and fees" },
+    "users": { "schema": "User", "description": "User accounts indexed by UID" },
+    "players": { "schema": "Player", "description": "Cash gateway profiles indexed by UID" },
+    "transactions": { "schema": "Transaction", "description": "Gateway transactions" },
+    "deposits": { "schema": "DepositRequest", "description": "Deposit checkout sessions" },
+    "withdrawals": { "schema": "WithdrawalRequest", "description": "Withdrawal payout requests" },
+    "deposit_networks": { "schema": "MatrixCategory", "description": "Supported deposit blockchain networks" },
+    "withdrawal_networks": { "schema": "MatrixCategory", "description": "Supported withdrawal blockchain networks" },
+    "config": { "schema": "MatrixCategory", "description": "Platform admin and withdrawal config" },
+    "webhookEvents": { "schema": "MatrixAuditLog", "description": "Deduplicated payment webhook events" },
+    "system_alerts": { "schema": "MatrixAuditLog", "description": "Automated operational alerts" }
   }
 }

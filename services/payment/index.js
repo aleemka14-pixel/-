@@ -1,3 +1,12 @@
+/**
+ * LEGACY / ISOLATED GATEWAY REGISTRY
+ * 
+ * NOTE: The active production payment pipeline for /api/create-deposit routes through:
+ * payment/services/payment-service.js -> payment/providers/sunpay.js -> services/payment/sunpay.js.
+ * 
+ * This registry is maintained only for backwards compatibility with legacy modules and is NOT
+ * used by the authoritative /api/create-deposit flow.
+ */
 import { sunpayService } from './sunpay.js';
 
 /**

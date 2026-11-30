@@ -1,4 +1,12 @@
 /**
+ * ISOLATED GATEWAY TEMPLATE
+ * 
+ * NOTE: This is an unused template for future integrations.
+ * The active production gateway driver for /api/create-deposit is services/payment/sunpay.js.
+ * This file is not used in production pay-in flows.
+ */
+
+/**
  * Future Gateway Template / Generic Payment Adapter
  * Plug-and-play template for adding new payment gateways (e.g. Razorpay, Stripe, PhonePe).
  * Reads API credentials from process.env exclusively:
@@ -31,16 +39,9 @@ export class FutureGatewayService {
     }
 
     if (!this.apiKey) {
-      console.warn(`[${this.providerName}] Missing API Key in process.env. Returning structured sandbox flow.`);
       return {
-        success: true,
-        orderId,
-        paymentId: `pay_sim_${orderId}`,
-        amount: Number(amount),
-        currency,
-        status: 'PENDING',
-        paymentUrl: `https://gateway.example.com/pay/${orderId}`,
-        isSimulated: true,
+        success: false,
+        error: `Missing API Key for gateway '${this.providerName}' in environment variables.`,
         gateway: this.providerName
       };
     }

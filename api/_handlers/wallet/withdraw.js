@@ -1,4 +1,5 @@
 import walletService from '../../../services/wallet-service.js';
+import { verifyAuthToken } from '../../../backend/utils/auth-verifier.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -14,15 +15,33 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
 
+  // Mandatory Authentication Check
+  const authResult = await verifyAuthToken(req);
+  if (!authResult.authenticated) {
+    return res.status(401).json({
+      success: false,
+      error: authResult.error,
+      errorCode: authResult.errorCode
+    });
+  }
+
   try {
     const { userId, amount, metadata, idempotencyKey } = req.body || {};
+    const targetUserId = userId || authResult.uid;
 
-    if (!userId || !amount) {
-      return res.status(400).json({ success: false, error: 'userId and amount are required' });
+    if (authResult.uid !== targetUserId) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden: You are not authorized to withdraw on behalf of another user account.'
+      });
+    }
+
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      return res.status(400).json({ success: false, error: 'Valid withdrawal amount is required' });
     }
 
     const result = await walletService.withdraw(
-      userId,
+      targetUserId,
       Number(amount),
       metadata || {},
       idempotencyKey || null

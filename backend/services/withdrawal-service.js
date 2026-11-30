@@ -9,13 +9,16 @@ import {
   getDocs, 
   runTransaction 
 } from 'firebase/firestore';
-import { walletService } from '../../services/wallet-service.js';
-import { validateDestinationAddress, evaluateWithdrawalRisk } from './withdrawal-validator.js';
+import { validateDestinationAddress } from './withdrawal-validator.js';
+import { evaluateRisk } from '../../services/risk-engine/index.js';
+import { checkAddressLockPeriod } from './wallet-address-security.js';
+import { recordStatusTransition, isValidTransition, WITHDRAWAL_STATES } from './withdrawal-state-machine.js';
 import { checkWithdrawalRateLimit } from '../utils/rate-limiter.js';
 import { logSecurityEvent } from '../utils/security-logger.js';
+import { productionPayoutProvider } from '../../wallet/providers/production-payout-provider.js';
 
 /**
- * Helper to record a notification record for the user in Firestore.
+ * Helper to record a user notification record in Firestore
  */
 async function notifyUser(db, userId, title, message) {
   if (!db || !userId) return;
@@ -38,11 +41,13 @@ async function notifyUser(db, userId, title, message) {
 
 export const withdrawalService = {
   /**
-   * Creates a new withdrawal request with atomic balance deduction,
-   * idempotency protection, address validation, rate limiting, and risk evaluation.
+   * Creates a new withdrawal request with atomic balance reservation in a single Firestore transaction,
+   * server-side fee calculations, risk engine analysis, address security lock checks, idempotency enforcement,
+   * and real payout provider execution.
    */
   async createWithdrawal(db, payload, ip = '127.0.0.1') {
     const { 
+      authenticatedUid,
       userId, 
       playerId, 
       amount, 
@@ -57,16 +62,16 @@ export const withdrawalService = {
       idempotencyKey
     } = payload;
 
-    const resolvedUserId = userId || playerId;
+    const resolvedUserId = userId || playerId || authenticatedUid;
     const resolvedAddress = (walletAddress || withdrawalAddress || '').trim();
     const netUpper = (network || 'TRC20').toUpperCase();
     const numAmount = Number(amount);
 
-    // 1. Authenticated User Check
+    // 1. Authenticated User & User Identity Match Check
     if (!resolvedUserId) {
       await logSecurityEvent(db, {
         type: 'UNAUTHORIZED_WITHDRAWAL_ATTEMPT',
-        message: 'Withdrawal attempt failed: missing userId/playerId',
+        message: 'Withdrawal attempt failed: missing user identifier',
         ip,
         severity: 'warning'
       });
@@ -76,15 +81,29 @@ export const withdrawalService = {
       };
     }
 
+    if (authenticatedUid && authenticatedUid !== resolvedUserId) {
+      await logSecurityEvent(db, {
+        type: 'USER_MISMATCH_ATTEMPT',
+        userId: authenticatedUid,
+        message: `Attempted to create withdrawal for mismatched user '${resolvedUserId}'`,
+        ip,
+        severity: 'critical'
+      });
+      return {
+        statusCode: 403,
+        body: { success: false, error: "Forbidden: You are not authorized to perform actions on behalf of another user account.", errorCode: "USER_MISMATCH" }
+      };
+    }
+
     // 2. Input Validations
-    if (!amount || isNaN(numAmount) || numAmount <= 0) {
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
       return {
         statusCode: 400,
         body: { success: false, error: "Invalid withdrawal amount. Must be a positive number.", errorCode: "INVALID_AMOUNT" }
       };
     }
 
-    // 3. Address Validation
+    // 3. Address Format Validation
     const addrValidation = validateDestinationAddress(resolvedAddress, netUpper);
     if (!addrValidation.isValid) {
       await logSecurityEvent(db, {
@@ -101,7 +120,27 @@ export const withdrawalService = {
       };
     }
 
-    // 4. Rate Limiting Check
+    // 4. Wallet Address Lock Period Check (Security Protection)
+    const addressLockCheck = await checkAddressLockPeriod(db, resolvedUserId, 24);
+    if (addressLockCheck.isLocked) {
+      await logSecurityEvent(db, {
+        type: 'WALLET_CHANGE_SECURITY_LOCK',
+        userId: resolvedUserId,
+        message: addressLockCheck.reason,
+        ip,
+        severity: 'warning'
+      });
+      return {
+        statusCode: 400,
+        body: {
+          success: false,
+          error: addressLockCheck.reason,
+          errorCode: "WALLET_CHANGE_SECURITY_LOCK"
+        }
+      };
+    }
+
+    // 5. Rate Limiting Check
     const rateLimitCheck = await checkWithdrawalRateLimit(db, resolvedUserId);
     if (!rateLimitCheck.allowed) {
       await logSecurityEvent(db, {
@@ -122,7 +161,7 @@ export const withdrawalService = {
       };
     }
 
-    // 5. Dynamic Limits Check from Firestore Settings
+    // 6. Dynamic Limits & Auto-Withdraw Configuration
     let minLimit = 10.0;
     let maxLimit = 10000.0;
     let autoWithdrawEnabled = true;
@@ -154,116 +193,132 @@ export const withdrawalService = {
       };
     }
 
-    // 6. Idempotency & Duplicate Check
-    const withdrawalId = (payload.withdrawalId || paymentId || payload.id || 'WID-' + Math.random().toString(36).substr(2, 9).toUpperCase()).trim();
+    // 7. Comprehensive Risk Engine Evaluation
+    const riskEval = await evaluateRisk(db, {
+      userId: resolvedUserId,
+      amount: numAmount,
+      network: netUpper,
+      destinationAddress: resolvedAddress,
+      clientIp: ip
+    });
+
+    if (riskEval.decision === 'BLOCK') {
+      await logSecurityEvent(db, {
+        type: 'RISK_ENGINE_BLOCKED_WITHDRAWAL',
+        userId: resolvedUserId,
+        message: `Withdrawal blocked by Risk Engine. Risk score: ${riskEval.riskScore}`,
+        details: { flags: riskEval.flags },
+        ip,
+        severity: 'critical'
+      });
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          error: "Withdrawal request blocked by automated security controls due to high risk indicators.",
+          errorCode: "RISK_ENGINE_BLOCK",
+          riskFlags: riskEval.flags
+        }
+      };
+    }
+
+    // 8. Fee Calculations (Server-Side)
+    let networkFee = 1.0;
+    if (netUpper.includes('BEP20')) networkFee = 0.5;
+    if (netUpper.includes('ERC20')) networkFee = 5.0;
+    const finalAmount = Math.max(0, numAmount - networkFee);
+
+    // Identifiers & Setup
+    const rawId = payload.withdrawalId || paymentId || payload.id;
+    const withdrawalId = rawId ? String(rawId).trim() : 'WID-' + Math.random().toString(36).substr(2, 9).toUpperCase();
     const txnId = 'TXN-' + withdrawalId.replace(/[^a-zA-Z0-9-]/g, '');
+    const resolvedIdempotencyKey = (idempotencyKey || `wd_${withdrawalId}`).trim();
     const timestampNow = Date.now();
 
-    // Check recent duplicate requests with same parameters within 60s
-    try {
-      const withdrawalsRef = collection(db, 'withdrawals');
-      const sixtySecsAgo = timestampNow - 60000;
-      const q = query(
-        withdrawalsRef,
-        where('playerId', '==', resolvedUserId),
-        where('amount', '==', numAmount),
-        where('status', 'in', ['pending', 'processing']),
-        where('timestamp', '>', sixtySecsAgo)
-      );
-      const querySnap = await getDocs(q);
-      if (!querySnap.empty) {
-        return {
-          statusCode: 409,
-          body: { success: false, error: "A pending withdrawal with the exact same amount was submitted recently. Please wait.", errorCode: "DUPLICATE_SUBMISSION" }
-        };
-      }
-    } catch (e) {
-      console.warn("[WithdrawalService] Fallback index check for duplicates bypassed:", e.message);
-    }
+    const initialStatus = riskEval.requiresManualApproval ? 'pending_review' : 'pending';
 
     let withdrawalDocData = null;
     let transactionDocData = null;
-    let userProfileData = {};
 
-    // 7. Atomic Balance Check & Deduction via Wallet Service
+    // 9. Atomic Balance Reservation in Firestore Single Transaction
     try {
-      const walletRes = await walletService.withdraw(
-        resolvedUserId,
-        numAmount,
-        {
-          withdrawalId,
+      await runTransaction(db, async (transaction) => {
+        // Check Idempotency Key
+        const idempotencyRef = doc(db, 'idempotencyKeys', resolvedIdempotencyKey);
+        const idempotencySnap = await transaction.get(idempotencyRef);
+        if (idempotencySnap.exists()) {
+          throw new Error('IDEMPOTENCY_EXISTS');
+        }
+
+        // Check Withdrawal Doc
+        const withdrawalRef = doc(db, 'withdrawals', withdrawalId);
+        const existingWithdrawalSnap = await transaction.get(withdrawalRef);
+        if (existingWithdrawalSnap.exists()) {
+          throw new Error('WITHDRAWAL_EXISTS');
+        }
+
+        // Fetch User and Player Records
+        const userRef = doc(db, 'users', resolvedUserId);
+        const playerRef = doc(db, 'players', resolvedUserId);
+
+        const userSnap = await transaction.get(userRef);
+        const playerSnap = await transaction.get(playerRef);
+
+        const userData = userSnap.exists() ? userSnap.data() : {};
+        const playerData = playerSnap.exists() ? playerSnap.data() : {};
+
+        // Calculate authoritative balance
+        const currentBalance = Number(
+          userData.walletBalance !== undefined 
+            ? userData.walletBalance 
+            : (userData.balance !== undefined ? userData.balance : (playerData.balance || 0))
+        );
+
+        if (currentBalance < numAmount) {
+          throw new Error(`INSUFFICIENT_FUNDS: Current balance is ${currentBalance.toFixed(2)} USDT, requested ${numAmount.toFixed(2)} USDT.`);
+        }
+
+        const updatedBalance = currentBalance - numAmount;
+
+        // Construct Documents
+        withdrawalDocData = {
+          id: withdrawalId,
+          withdrawalId: withdrawalId,
+          userId: resolvedUserId,
+          playerId: resolvedUserId,
+          playerName: playerData.name || playerData.username || userData.name || resolvedUserId,
+          amount: numAmount,
           network: netUpper,
+          blockchain: netUpper,
+          method: netUpper,
+          details: `USDT Withdrawal to ${resolvedAddress}`,
+          walletAddress: resolvedAddress,
+          withdrawalAddress: resolvedAddress,
           destinationAddress: resolvedAddress,
-          description: `Withdrawal Request: ${numAmount} USDT to ${resolvedAddress}`
-        },
-        idempotencyKey || `wd_${withdrawalId}`,
-        db
-      );
+          clientIp: ip,
+          status: initialStatus,
+          createdAt: timestampNow,
+          updatedAt: timestampNow,
+          timestamp: timestampNow,
+          processedAt: null,
+          playerBalanceAtRequest: currentBalance,
+          balanceBefore: currentBalance,
+          balanceAfter: updatedBalance,
+          fee: networkFee,
+          finalAmount: finalAmount,
+          transactionHash: '',
+          blockchainTxHash: '',
+          riskScore: riskEval.riskScore,
+          riskDecision: riskEval.decision,
+          riskFlags: riskEval.flags,
+          requiresManualApproval: riskEval.requiresManualApproval,
+          idempotencyKey: resolvedIdempotencyKey,
+          preferredCurrency: preferredCurrency || 'USD',
+          exchangeRate: exchangeRate ? Number(exchangeRate) : 1.0,
+          preferredAmount: preferredAmount ? Number(preferredAmount) : numAmount,
+          settlementCurrency: settlementCurrency || 'USDT'
+        };
 
-      const currentBalance = walletRes.balanceBefore;
-      const updatedBalance = walletRes.balanceAfter;
-
-      const playerRef = doc(db, 'players', resolvedUserId);
-      const playerSnap = await getDoc(playerRef);
-      const playerData = playerSnap.exists() ? playerSnap.data() : {};
-      userProfileData = playerData;
-
-      // Risk Score Evaluation
-      const riskEvaluation = evaluateWithdrawalRisk({
-        amount: numAmount,
-        currentBalance,
-        userCreatedAt: playerData.createdAt || timestampNow
-      });
-
-      // Fee calculations
-      let networkFee = 1.0;
-      if (netUpper.includes('BEP20')) networkFee = 0.5;
-      if (netUpper.includes('ERC20')) networkFee = 5.0;
-      const finalAmount = Math.max(0, numAmount - networkFee);
-
-      const initialStatus = 'pending';
-
-      // Construct Withdrawal Document
-      withdrawalDocData = {
-        id: withdrawalId,
-        withdrawalId: withdrawalId,
-        userId: resolvedUserId,
-        playerId: resolvedUserId,
-        playerName: playerData.name || playerData.username || resolvedUserId,
-        amount: numAmount,
-        network: netUpper,
-        blockchain: netUpper,
-        method: netUpper,
-        details: `USDT Withdrawal to ${resolvedAddress}`,
-        walletAddress: resolvedAddress,
-        withdrawalAddress: resolvedAddress,
-        destinationAddress: resolvedAddress,
-        status: initialStatus,
-        createdAt: timestampNow,
-        updatedAt: timestampNow,
-        timestamp: timestampNow,
-        processedAt: null,
-        playerBalanceAtRequest: currentBalance,
-        balanceBefore: currentBalance,
-        balanceAfter: updatedBalance,
-        fee: networkFee,
-        finalAmount: finalAmount,
-        transactionHash: '',
-        blockchainTxHash: '',
-        riskScore: riskEvaluation.riskScore,
-        riskFlags: riskEvaluation.flags,
-        requiresManualApproval: riskEvaluation.requiresManualApproval,
-        idempotencyKey: idempotencyKey || withdrawalId,
-        preferredCurrency: preferredCurrency || 'USD',
-        exchangeRate: exchangeRate ? Number(exchangeRate) : 1.0,
-        preferredAmount: preferredAmount ? Number(preferredAmount) : numAmount,
-        settlementCurrency: settlementCurrency || 'USDT'
-      };
-
-      const withdrawalRef = doc(db, 'withdrawals', withdrawalId);
-      await setDoc(withdrawalRef, withdrawalDocData);
-
-        // Construct Transaction Ledger Document
         transactionDocData = {
           id: txnId,
           transactionId: txnId,
@@ -284,40 +339,75 @@ export const withdrawalService = {
           referenceId: withdrawalId
         };
 
-        const txnDocRef = doc(db, 'transactions', txnId);
-        await setDoc(txnDocRef, transactionDocData);
+        // Apply Balance Deductions
+        if (userSnap.exists()) {
+          transaction.update(userRef, {
+            walletBalance: updatedBalance,
+            balance: updatedBalance,
+            updatedAt: timestampNow
+          });
+        } else {
+          transaction.set(userRef, {
+            uid: resolvedUserId,
+            walletBalance: updatedBalance,
+            balance: updatedBalance,
+            updatedAt: timestampNow
+          });
+        }
 
-        // Record Audit Log Entry
+        if (playerSnap.exists()) {
+          transaction.update(playerRef, {
+            balance: updatedBalance,
+            updatedAt: timestampNow
+          });
+        } else {
+          transaction.set(playerRef, {
+            id: resolvedUserId,
+            balance: updatedBalance,
+            updatedAt: timestampNow
+          });
+        }
+
+        // Save Documents
+        transaction.set(withdrawalRef, withdrawalDocData);
+        transaction.set(doc(db, 'transactions', txnId), transactionDocData);
+        transaction.set(idempotencyRef, {
+          idempotencyKey: resolvedIdempotencyKey,
+          userId: resolvedUserId,
+          withdrawalId,
+          createdAt: timestampNow
+        });
+
         const auditLogId = `AUD-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-        const auditDocRef = doc(db, 'auditLogs', auditLogId);
-        await setDoc(auditDocRef, {
+        transaction.set(doc(db, 'auditLogs', auditLogId), {
           logId: auditLogId,
           transactionId: txnId,
           withdrawalId: withdrawalId,
           userId: resolvedUserId,
-          action: 'withdrawal_created',
+          action: 'withdrawal_reserved_atomic',
           module: 'withdrawal',
           oldValue: currentBalance.toFixed(4),
           newValue: updatedBalance.toFixed(4),
-          riskScore: riskEvaluation.riskScore,
+          riskScore: riskEval.riskScore,
           ipAddress: ip,
           timestamp: timestampNow
         });
+      });
 
     } catch (txError) {
       const errMsg = txError.message || String(txError);
 
-      if (errMsg.includes('IDEMPOTENCY_EXISTS')) {
+      if (errMsg.includes('IDEMPOTENCY_EXISTS') || errMsg.includes('WITHDRAWAL_EXISTS')) {
         return {
           statusCode: 409,
-          body: { success: false, error: "Duplicate request. Withdrawal ID already exists.", errorCode: "IDEMPOTENCY_CONFLICT" }
+          body: { success: false, error: "Duplicate request. Withdrawal ID or idempotency key already exists.", errorCode: "IDEMPOTENCY_CONFLICT" }
         };
       }
 
       if (errMsg.includes('INSUFFICIENT_FUNDS')) {
         return {
           statusCode: 400,
-          body: { success: false, error: "Insufficient wallet balance for this withdrawal.", errorCode: "INSUFFICIENT_FUNDS" }
+          body: { success: false, error: errMsg, errorCode: "INSUFFICIENT_FUNDS" }
         };
       }
 
@@ -331,129 +421,134 @@ export const withdrawalService = {
 
       return {
         statusCode: 400,
-        body: { success: false, error: errMsg, errorCode: "TRANSACTION_FAILED" }
+        body: { success: false, error: `Transaction failed: ${errMsg}`, errorCode: "TRANSACTION_FAILED" }
       };
     }
 
-    // 8. Auto-Withdrawal Flow Execution
-    const shouldAutoProcess = autoWithdrawEnabled && (withdrawalDocData.riskScore < 50);
+    // Log State Machine Creation Entry
+    await recordStatusTransition(db, {
+      withdrawalId,
+      previousStatus: 'created',
+      newStatus: initialStatus,
+      actor: 'system',
+      reason: `Withdrawal created. Risk score: ${riskEval.riskScore} (${riskEval.decision})`
+    });
+
+    // 10. Attempt Real Production Payout Execution if Auto-Approved
+    const shouldAutoProcess = autoWithdrawEnabled && (riskEval.decision === 'AUTO_APPROVE');
 
     if (shouldAutoProcess) {
-      console.log(`[WithdrawalService] Executing auto-processing for withdrawal ${withdrawalId}...`);
-      
-      const withdrawalRef = doc(db, 'withdrawals', withdrawalId);
-      await updateDoc(withdrawalRef, {
-        status: 'processing',
-        adminNotes: 'Automated hot wallet transfer initiated.',
-        updatedAt: Date.now()
+      console.log(`[WithdrawalService] Attempting production payout for withdrawal '${withdrawalId}'...`);
+
+      const payoutResult = await productionPayoutProvider.createPayout({
+        withdrawalId,
+        amount: finalAmount,
+        network: netUpper,
+        destinationAddress: resolvedAddress
       });
 
-      try {
-        const txReceipt = await walletService.sendTransaction(netUpper, resolvedAddress, withdrawalDocData.finalAmount);
+      const nowTs = Date.now();
+      const withdrawalRef = doc(db, 'withdrawals', withdrawalId);
+      const txnRef = doc(db, 'transactions', txnId);
 
-        if (txReceipt && txReceipt.success) {
-          const nowProcessed = Date.now();
-          await runTransaction(db, async (txn) => {
-            txn.update(withdrawalRef, {
-              status: 'completed',
-              transactionHash: txReceipt.txHash,
-              blockchainTxHash: txReceipt.txHash,
-              processedAt: nowProcessed,
-              completedAt: nowProcessed,
-              completedDate: nowProcessed,
-              updatedAt: nowProcessed,
-              adminNotes: 'Automatically completed via Hot Wallet Service.'
-            });
+      if (payoutResult.success && payoutResult.status === 'COMPLETED') {
+        const txHash = payoutResult.txHash || payoutResult.payoutId;
+        await updateDoc(withdrawalRef, {
+          status: 'completed',
+          transactionHash: txHash,
+          blockchainTxHash: txHash,
+          processedAt: nowTs,
+          completedAt: nowTs,
+          updatedAt: nowTs,
+          adminNotes: 'Successfully processed via Production Payout Provider.'
+        });
+        await updateDoc(txnRef, { status: 'completed', blockchainTxHash: txHash, processedAt: nowTs });
+        
+        await recordStatusTransition(db, {
+          withdrawalId,
+          previousStatus: initialStatus,
+          newStatus: 'completed',
+          actor: 'provider',
+          reason: `Dispatched & completed by Production Payout Gateway. TxHash: ${txHash}`
+        });
 
-            const txnRef = doc(db, 'transactions', txnId);
-            txn.update(txnRef, {
-              status: 'completed',
-              blockchainTxHash: txReceipt.txHash,
-              processedAt: nowProcessed
-            });
+        withdrawalDocData.status = 'completed';
+        withdrawalDocData.blockchainTxHash = txHash;
+        await notifyUser(db, resolvedUserId, 'Withdrawal Completed', `Your withdrawal of ${numAmount} USDT was completed. TxHash: ${txHash}`);
 
-            const compAuditId = `AUD-AUT-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-            txn.set(doc(db, 'auditLogs', compAuditId), {
-              logId: compAuditId,
-              transactionId: txnId,
-              withdrawalId: withdrawalId,
-              userId: resolvedUserId,
-              adminId: 'system_auto',
-              action: 'withdrawal_automatic_completion',
-              module: 'withdrawal',
-              oldValue: 'processing',
-              newValue: 'completed',
-              ipAddress: ip,
-              timestamp: nowProcessed
-            });
-          });
+      } else if (payoutResult.success && payoutResult.status === 'PROCESSING') {
+        await updateDoc(withdrawalRef, {
+          status: 'provider_submitted',
+          payoutProviderId: payoutResult.payoutId,
+          adminNotes: 'Submitted to Production Payout Gateway; awaiting network confirmation.',
+          updatedAt: nowTs
+        });
+        await updateDoc(txnRef, { status: 'processing', processedAt: nowTs });
 
-          await notifyUser(db, resolvedUserId, 'Withdrawal Completed', `Your automatic withdrawal of ${numAmount} USDT was completed. TxHash: ${txReceipt.txHash}`);
+        await recordStatusTransition(db, {
+          withdrawalId,
+          previousStatus: initialStatus,
+          newStatus: 'provider_submitted',
+          actor: 'provider',
+          reason: `Submitted to gateway. Payout ID: ${payoutResult.payoutId}`
+        });
 
-          withdrawalDocData.status = 'completed';
-          withdrawalDocData.blockchainTxHash = txReceipt.txHash;
-          withdrawalDocData.transactionHash = txReceipt.txHash;
-          withdrawalDocData.processedAt = nowProcessed;
-        } else {
-          throw new Error("Hot wallet transfer completed without valid txHash.");
-        }
+        withdrawalDocData.status = 'provider_submitted';
+        await notifyUser(db, resolvedUserId, 'Withdrawal Processing', `Your withdrawal of ${numAmount} USDT was submitted to the payout provider and is processing.`);
 
-      } catch (broadcastErr) {
-        console.error(`[WithdrawalService] Hot wallet transfer error:`, broadcastErr.message);
+      } else if (payoutResult.errorCode === 'PAYOUT_PROVIDER_NOT_CONFIGURED') {
+        // Safe Fallback: Hold in 'pending_review' queue without faking payout!
+        await updateDoc(withdrawalRef, {
+          status: 'pending_review',
+          adminNotes: 'Real payout provider credentials (NOWPAYMENTS_API_KEY) are missing. Request held safely in administrative review queue.',
+          updatedAt: nowTs
+        });
 
-        // Auto refund on failure
-        const nowFailed = Date.now();
-        await walletService.deposit(
-          resolvedUserId,
-          numAmount,
-          {
-            withdrawalId,
-            reason: `Auto transfer failed: ${broadcastErr.message || 'Network error'}`,
-            source: 'withdrawal_auto_refund',
-            description: `Withdrawal Refund: ${numAmount} USDT (Auto Transfer Failed)`
-          },
-          `wd_auto_refund_${withdrawalId}`,
-          db
-        );
+        await recordStatusTransition(db, {
+          withdrawalId,
+          previousStatus: initialStatus,
+          newStatus: 'pending_review',
+          actor: 'system',
+          reason: 'Payout provider credentials not configured. Moved to review queue.'
+        });
+
+        withdrawalDocData.status = 'pending_review';
+        await notifyUser(db, resolvedUserId, 'Withdrawal Pending Review', `Your withdrawal request of ${numAmount} USDT is safely reserved and pending administrative payout configuration.`);
+
+      } else {
+        // Payout Gateway Response Ambiguous / Failed / Timeout
+        console.warn(`[WithdrawalService] Payout execution for '${withdrawalId}' returned non-completed status: ${payoutResult.error || payoutResult.status}. Transitioning to PROVIDER_UNKNOWN...`);
 
         await updateDoc(withdrawalRef, {
-          status: 'failed',
-          adminNotes: `Auto transfer failed: ${broadcastErr.message || 'Network error'}. Balance refunded.`,
-          processedAt: nowFailed,
-          updatedAt: nowFailed
+          status: 'provider_unknown',
+          payoutProviderId: payoutResult.payoutId || null,
+          adminNotes: `Payout gateway execution response inconclusive (${payoutResult.error || payoutResult.status}). Awaiting automated status reconciliation. DO NOT REFUND AUTOMATICALLY.`,
+          updatedAt: nowTs
+        });
+        await updateDoc(txnRef, { status: 'processing', processedAt: nowTs });
+
+        await recordStatusTransition(db, {
+          withdrawalId,
+          previousStatus: initialStatus,
+          newStatus: 'provider_unknown',
+          actor: 'system',
+          reason: `Payout response ambiguous (${payoutResult.error || 'timeout/unknown'}). Set to provider_unknown pending provider status lookup.`
         });
 
-        const txnRef = doc(db, 'transactions', txnId);
-        const txnSnap = await getDoc(txnRef);
-        if (txnSnap.exists()) {
-          await updateDoc(txnRef, {
-            status: 'failed',
-            processedAt: nowFailed
-          });
-        }
-
-        const failAuditId = `AUD-FAIL-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-        await setDoc(doc(db, 'auditLogs', failAuditId), {
-          logId: failAuditId,
-          transactionId: txnId,
-          withdrawalId: withdrawalId,
-          userId: resolvedUserId,
-          adminId: 'system_auto',
-          action: 'withdrawal_failed_refund',
-          module: 'withdrawal',
-          oldValue: 'processing',
-          newValue: 'failed',
-          ipAddress: ip,
-          timestamp: nowFailed
-        });
-
-        await notifyUser(db, resolvedUserId, 'Withdrawal Failed & Refunded', `Your withdrawal of ${numAmount} USDT failed: ${broadcastErr.message || 'Network error'}. Balance refunded.`);
-
-        withdrawalDocData.status = 'failed';
-        withdrawalDocData.processedAt = nowFailed;
+        withdrawalDocData.status = 'provider_unknown';
+        await notifyUser(db, resolvedUserId, 'Withdrawal Pending Provider Confirmation', `Your withdrawal request of ${numAmount} USDT is processing and awaiting provider network confirmation.`);
+        
+        return {
+          statusCode: 400,
+          body: {
+            success: false,
+            error: `Payout provider execution response ambiguous (${payoutResult.error || 'timeout/unknown'}). Balance remains safely reserved pending provider verification.`,
+            errorCode: payoutResult.errorCode || 'PAYOUT_EXECUTION_FAILED'
+          }
+        };
       }
     } else {
-      await notifyUser(db, resolvedUserId, 'Withdrawal Pending Review', `Your withdrawal request of ${numAmount} USDT has been submitted and is currently pending security review.`);
+      await notifyUser(db, resolvedUserId, 'Withdrawal Pending Security Review', `Your withdrawal request of ${numAmount} USDT is safely reserved and undergoing security review.`);
     }
 
     return {
@@ -461,8 +556,8 @@ export const withdrawalService = {
       body: {
         success: true,
         message: withdrawalDocData.status === 'completed'
-          ? "Automatic withdrawal processed successfully."
-          : "Withdrawal request submitted successfully.",
+          ? "Withdrawal processed and dispatched successfully."
+          : "Withdrawal request created and balance safely reserved.",
         withdrawal: withdrawalDocData,
         transaction: transactionDocData
       }
@@ -470,8 +565,7 @@ export const withdrawalService = {
   },
 
   /**
-   * Admin / Automated processing of an existing withdrawal request.
-   * Actions: 'approve', 'reject', 'complete', 'retry', 'cancel'
+   * Admin / Authorized processing of an existing withdrawal request.
    */
   async processWithdrawal(db, options = {}) {
     const { 
@@ -498,12 +592,11 @@ export const withdrawalService = {
       };
     }
 
-    // Role-based Access Control Check
     if (adminRole === 'Support') {
       await logSecurityEvent(db, {
         type: 'UNAUTHORIZED_ADMIN_ACTION',
         userId: adminId,
-        message: `Support role attempted to perform financial action '${action}' on withdrawal ${withdrawalId}`,
+        message: `Support role attempted financial action '${action}' on withdrawal ${withdrawalId}`,
         ip,
         severity: 'warning'
       });
@@ -524,94 +617,93 @@ export const withdrawalService = {
     }
 
     const withdrawal = withdrawalSnap.data();
+    const currentStatus = withdrawal.status || 'created';
     const resolvedUserId = withdrawal.userId || withdrawal.playerId;
     const txnId = 'TXN-' + withdrawalId.replace(/[^a-zA-Z0-9-]/g, '');
     const txnRef = doc(db, 'transactions', txnId);
 
-    // Terminal State Protection
-    const isTerminal = ['completed', 'rejected'].includes(withdrawal.status);
-    if (isTerminal && action !== 'retry') {
+    // Validate State Transition
+    let targetStatus = 'approved';
+    if (action === 'reject') targetStatus = 'rejected';
+    if (action === 'cancel') targetStatus = 'cancelled';
+    if (action === 'complete') targetStatus = 'completed';
+
+    if (!isValidTransition(currentStatus, targetStatus) && action !== 'retry') {
       return {
         statusCode: 400,
-        body: { success: false, error: `Withdrawal '${withdrawalId}' is already in terminal state '${withdrawal.status}'.`, errorCode: "ALREADY_TERMINAL" }
+        body: {
+          success: false,
+          error: `Illegal state transition from '${currentStatus}' to '${targetStatus}'.`,
+          errorCode: "INVALID_STATE_TRANSITION"
+        }
       };
     }
 
-    // A. Handle REJECT / CANCEL Action (Atomic Refund)
+    // A. REJECT / CANCEL Action (Atomic Balance Refund)
     if (action === 'reject' || action === 'cancel') {
       const newStatus = action === 'reject' ? 'rejected' : 'cancelled';
       const nowTs = Date.now();
-      let prevStatus = 'pending';
 
-      try {
-        await runTransaction(db, async (txn) => {
-          const freshSnap = await txn.get(withdrawalRef);
-          if (!freshSnap.exists()) {
-            throw new Error('WITHDRAWAL_NOT_FOUND');
-          }
-          const freshData = freshSnap.data();
-          prevStatus = freshData.status || 'pending';
+      await runTransaction(db, async (txn) => {
+        const freshSnap = await txn.get(withdrawalRef);
+        if (!freshSnap.exists()) throw new Error('WITHDRAWAL_NOT_FOUND');
+        const freshData = freshSnap.data();
 
-          if (['rejected', 'cancelled', 'completed'].includes(freshData.status)) {
-            throw new Error(`ALREADY_TERMINAL_${freshData.status}`);
-          }
-
-          txn.update(withdrawalRef, {
-            status: newStatus,
-            adminNotes: notes || `Withdrawal ${newStatus} by ${adminId}. Balance refunded.`,
-            processedAt: nowTs,
-            updatedAt: nowTs
-          });
-
-          const txnSnap = await txn.get(txnRef);
-          if (txnSnap.exists()) {
-            txn.update(txnRef, {
-              status: newStatus,
-              processedAt: nowTs
-            });
-          }
-        });
-      } catch (txErr) {
-        const errStr = txErr.message || '';
-        if (errStr.startsWith('ALREADY_TERMINAL_')) {
-          const existingStatus = errStr.replace('ALREADY_TERMINAL_', '');
-          return {
-            statusCode: 200,
-            body: { success: true, message: `Withdrawal is already in terminal state '${existingStatus}'. No action taken.`, alreadyProcessed: true }
-          };
+        if (['rejected', 'cancelled', 'completed'].includes(freshData.status)) {
+          throw new Error(`ALREADY_TERMINAL_${freshData.status}`);
         }
-        throw txErr;
-      }
 
-      // Execute refund through walletService ONLY after status update was locked in transaction
-      const refundAttemptId = `wd_refund_${withdrawalId}_${nowTs}`;
-      await walletService.deposit(
-        resolvedUserId,
-        Number(withdrawal.amount),
-        {
-          withdrawalId,
-          reason: notes || `Withdrawal ${newStatus} by admin ${adminId}`,
-          source: 'withdrawal_refund',
-          description: `Withdrawal Refund: ${withdrawal.amount} USDT (${newStatus})`
-        },
-        refundAttemptId,
-        db
-      );
+        const refundAmount = Number(freshData.amount || 0);
+        const uRef = doc(db, 'users', resolvedUserId);
+        const pRef = doc(db, 'players', resolvedUserId);
 
-      // Record Audit Log
-      const auditLogId = `AUD-${newStatus.toUpperCase()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-      await setDoc(doc(db, 'auditLogs', auditLogId), {
-        logId: auditLogId,
-        transactionId: txnId,
-        withdrawalId: withdrawalId,
-        userId: resolvedUserId,
-        adminId,
-        action: `withdrawal_${newStatus}`,
-        module: 'admin_withdrawal',
-        oldValue: prevStatus,
-        newValue: newStatus,
-        ipAddress: ip,
-        timestamp: nowTs
+        const uSnap = await txn.get(uRef);
+        const pSnap = await txn.get(pRef);
+
+        const currentBal = uSnap.exists() ? Number(uSnap.data().walletBalance || uSnap.data().balance || 0) : 0;
+        const newBal = currentBal + refundAmount;
+
+        if (uSnap.exists()) {
+          txn.update(uRef, { walletBalance: newBal, balance: newBal, updatedAt: nowTs });
+        }
+        if (pSnap.exists()) {
+          txn.update(pRef, { balance: newBal, updatedAt: nowTs });
+        }
+
+        txn.update(withdrawalRef, {
+          status: newStatus,
+          adminNotes: notes || `Withdrawal ${newStatus} by admin '${adminId}'. Balance refunded.`,
+          processedAt: nowTs,
+          updatedAt: nowTs
+        });
+
+        const txnSnap = await txn.get(txnRef);
+        if (txnSnap.exists()) {
+          txn.update(txnRef, { status: newStatus, processedAt: nowTs });
+        }
+
+        const auditLogId = `AUD-${newStatus.toUpperCase()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+        txn.set(doc(db, 'auditLogs', auditLogId), {
+          logId: auditLogId,
+          transactionId: txnId,
+          withdrawalId: withdrawalId,
+          userId: resolvedUserId,
+          adminId,
+          action: `withdrawal_${newStatus}_refund`,
+          module: 'admin_withdrawal',
+          oldValue: freshData.status,
+          newValue: newStatus,
+          ipAddress: ip,
+          timestamp: nowTs
+        });
+      });
+
+      await recordStatusTransition(db, {
+        withdrawalId,
+        previousStatus: currentStatus,
+        newStatus,
+        actor: adminId,
+        reason: notes || `Withdrawal ${newStatus} by admin.`
       });
 
       await notifyUser(db, resolvedUserId, `Withdrawal Request ${newStatus === 'rejected' ? 'Rejected' : 'Cancelled'}`, `Your withdrawal request of ${withdrawal.amount} USDT was ${newStatus}. Balance refunded.`);
@@ -622,17 +714,47 @@ export const withdrawalService = {
       };
     }
 
-    // B. Handle MANUAL COMPLETE Action
+    // B. MANUAL COMPLETE Action
     if (action === 'complete') {
       const nowTs = Date.now();
-      const finalTxHash = transactionHash || withdrawal.blockchainTxHash || withdrawal.transactionHash || 'Manual Override';
+      const finalTxHash = (transactionHash || '').trim();
+
+      if (!finalTxHash) {
+        return {
+          statusCode: 400,
+          body: { success: false, error: "Manual completion requires a valid external blockchain transaction hash (transactionHash).", errorCode: "MISSING_TX_HASH" }
+        };
+      }
+
+      // Basic txHash validation: reject obvious fake/short/placeholder hashes
+      const isPlaceholderHash = /^(tx12345|123456|test|0x123|fake|null|undefined|demo)$/i.test(finalTxHash) || finalTxHash.length < 10;
+      if (isPlaceholderHash) {
+        return {
+          statusCode: 400,
+          body: { success: false, error: "Invalid transaction hash. Dummy or placeholder hashes are rejected.", errorCode: "INVALID_TX_HASH" }
+        };
+      }
+
+      // Check transaction hash uniqueness across existing completed withdrawals
+      const withdrawalsCol = collection(db, 'withdrawals');
+      const dupTxQuery = query(withdrawalsCol, where('blockchainTxHash', '==', finalTxHash));
+      const dupTxSnap = await getDocs(dupTxQuery);
+      if (!dupTxSnap.empty) {
+        const existingDoc = dupTxSnap.docs.find(d => d.id !== withdrawalId);
+        if (existingDoc) {
+          return {
+            statusCode: 400,
+            body: { success: false, error: `Transaction hash '${finalTxHash}' has already been used for another withdrawal (${existingDoc.id}).`, errorCode: "DUPLICATE_TX_HASH" }
+          };
+        }
+      }
 
       await runTransaction(db, async (txn) => {
         txn.update(withdrawalRef, {
           status: 'completed',
           blockchainTxHash: finalTxHash,
           transactionHash: finalTxHash,
-          adminNotes: notes || `Manually marked as completed by ${adminId}.`,
+          adminNotes: notes || `Manually completed by admin '${adminId}' with external txHash.`,
           processedAt: nowTs,
           completedAt: nowTs,
           completedDate: nowTs,
@@ -661,154 +783,104 @@ export const withdrawalService = {
         });
       });
 
-      await notifyUser(db, resolvedUserId, 'Withdrawal Completed', `Your withdrawal request of ${withdrawal.amount} USDT has been completed.`);
+      await recordStatusTransition(db, {
+        withdrawalId,
+        previousStatus: currentStatus,
+        newStatus: 'completed',
+        actor: adminId,
+        reason: `Manually completed with external TxHash: ${finalTxHash}`
+      });
+
+      await notifyUser(db, resolvedUserId, 'Withdrawal Completed', `Your withdrawal request of ${withdrawal.amount} USDT has been completed. TxHash: ${finalTxHash}`);
 
       return {
         statusCode: 200,
-        body: { success: true, message: "Withdrawal marked as completed manually." }
+        body: { success: true, message: "Withdrawal marked as completed with confirmed external transaction hash." }
       };
     }
 
-    // C. Handle APPROVE / RETRY Action (Hot Wallet Transfer)
+    // C. APPROVE / RETRY Action (Dispatch to Production Payout Provider safely)
     if (action === 'approve' || action === 'retry') {
-      const nowProcessing = Date.now();
-
-      // Transition to 'processing'
-      await runTransaction(db, async (txn) => {
-        txn.update(withdrawalRef, {
-          status: 'processing',
-          adminNotes: notes || `Hot wallet transfer initiated by ${adminId}...`,
-          processedAt: nowProcessing,
-          updatedAt: nowProcessing
-        });
-
-        txn.update(txnRef, {
-          status: 'processing',
-          processedAt: nowProcessing
-        });
-
-        const auditLogId = `AUD-PROC-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-        txn.set(doc(db, 'auditLogs', auditLogId), {
-          logId: auditLogId,
-          transactionId: txnId,
-          withdrawalId: withdrawalId,
-          userId: resolvedUserId,
-          adminId,
-          action: 'withdrawal_processing_start',
-          module: 'admin_withdrawal',
-          oldValue: withdrawal.status,
-          newValue: 'processing',
-          ipAddress: ip,
-          timestamp: nowProcessing
-        });
-      });
-
-      try {
-        const netToUse = withdrawal.network || withdrawal.blockchain || 'TRC20';
-        const destAddress = withdrawal.walletAddress || withdrawal.withdrawalAddress || withdrawal.destinationAddress;
-        const amountToSend = withdrawal.finalAmount || withdrawal.amount;
-
-        const txReceipt = await walletService.sendTransaction(netToUse, destAddress, amountToSend);
-
-        if (txReceipt && txReceipt.success) {
-          const nowComp = Date.now();
-
-          await runTransaction(db, async (txn) => {
-            txn.update(withdrawalRef, {
-              status: 'completed',
-              blockchainTxHash: txReceipt.txHash,
-              transactionHash: txReceipt.txHash,
-              adminNotes: notes || 'Successfully processed via Hot Wallet Service.',
-              processedAt: nowComp,
-              completedAt: nowComp,
-              completedDate: nowComp,
-              updatedAt: nowComp
-            });
-
-            txn.update(txnRef, {
-              status: 'completed',
-              blockchainTxHash: txReceipt.txHash,
-              processedAt: nowComp
-            });
-
-            const auditLogId = `AUD-AUT-COMP-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-            txn.set(doc(db, 'auditLogs', auditLogId), {
-              logId: auditLogId,
-              transactionId: txnId,
-              withdrawalId: withdrawalId,
-              userId: resolvedUserId,
-              adminId,
-              action: 'withdrawal_approval_completion',
-              module: 'admin_withdrawal',
-              oldValue: 'processing',
-              newValue: 'completed',
-              ipAddress: ip,
-              timestamp: nowComp
-            });
-          });
-
-          await notifyUser(db, resolvedUserId, 'Withdrawal Completed', `Your withdrawal of ${withdrawal.amount} USDT was completed. TxHash: ${txReceipt.txHash}`);
-
-          return {
-            statusCode: 200,
-            body: { success: true, message: "Hot wallet transfer completed successfully.", txHash: txReceipt.txHash }
-          };
-        } else {
-          throw new Error("Hot wallet service did not return a valid success receipt.");
-        }
-
-      } catch (broadcastErr) {
-        console.error(`[WithdrawalService] Hot wallet transfer failed:`, broadcastErr.message);
-
-        const nowFail = Date.now();
-        await walletService.deposit(
-          resolvedUserId,
-          Number(withdrawal.amount),
-          {
-            withdrawalId,
-            reason: `Hot wallet transfer failed: ${broadcastErr.message || 'Node error'}`,
-            source: 'withdrawal_auto_refund',
-            description: `Withdrawal Refund: ${withdrawal.amount} USDT (Transfer Failed)`
-          },
-          `wd_auto_refund_${withdrawalId}`,
-          db
-        );
-
-        await updateDoc(withdrawalRef, {
-          status: 'failed',
-          adminNotes: `Hot wallet transfer failed: ${broadcastErr.message || 'Node error'}. Balance refunded.`,
-          processedAt: nowFail,
-          updatedAt: nowFail
-        });
-
-        const txnSnap = await getDoc(txnRef);
-        if (txnSnap.exists()) {
-          await updateDoc(txnRef, {
-            status: 'failed',
-            processedAt: nowFail
-          });
-        }
-
-        const auditLogId = `AUD-FAIL-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-        await setDoc(doc(db, 'auditLogs', auditLogId), {
-          logId: auditLogId,
-          transactionId: txnId,
-          withdrawalId: withdrawalId,
-          userId: resolvedUserId,
-          adminId,
-          action: 'withdrawal_transfer_failed',
-          module: 'admin_withdrawal',
-          oldValue: 'processing',
-          newValue: 'failed',
-          ipAddress: ip,
-          timestamp: nowFail
-        });
-
-        await notifyUser(db, resolvedUserId, 'Withdrawal Failed & Refunded', `Your withdrawal of ${withdrawal.amount} USDT failed: ${broadcastErr.message || 'Network error'}. Balance refunded.`);
-
+      // Guard: Do NOT allow retry or approve on completed, provider_submitted, or provider_unknown without prior reconciliation!
+      if (['completed', 'provider_submitted', 'provider_unknown', 'processing'].includes(currentStatus)) {
         return {
           statusCode: 400,
-          body: { success: false, error: `Hot wallet transfer failed: ${broadcastErr.message || 'Unknown network error'}. User balance refunded.` }
+          body: {
+            success: false,
+            error: `Cannot ${action} a withdrawal currently in '${currentStatus}' status. Reconcile provider status first.`,
+            errorCode: "ACTION_BLOCKED_FOR_STATUS"
+          }
+        };
+      }
+
+      const destAddress = withdrawal.walletAddress || withdrawal.withdrawalAddress || withdrawal.destinationAddress;
+      const amountToSend = Number(withdrawal.finalAmount || withdrawal.amount);
+      const netToUse = withdrawal.network || withdrawal.blockchain || 'TRC20';
+
+      const payoutResult = await productionPayoutProvider.createPayout({
+        withdrawalId,
+        amount: amountToSend,
+        network: netToUse,
+        destinationAddress: destAddress
+      });
+
+      const nowTs = Date.now();
+
+      if (payoutResult.success) {
+        const finalTxHash = payoutResult.txHash || payoutResult.payoutId;
+        const newStatus = payoutResult.status === 'COMPLETED' ? 'completed' : 'provider_submitted';
+
+        await runTransaction(db, async (txn) => {
+          txn.update(withdrawalRef, {
+            status: newStatus,
+            blockchainTxHash: finalTxHash,
+            transactionHash: finalTxHash,
+            adminNotes: notes || `Approved & dispatched by admin '${adminId}' via Payout Provider.`,
+            processedAt: nowTs,
+            completedAt: newStatus === 'completed' ? nowTs : null,
+            updatedAt: nowTs
+          });
+
+          txn.update(txnRef, {
+            status: newStatus === 'completed' ? 'completed' : 'processing',
+            blockchainTxHash: finalTxHash,
+            processedAt: nowTs
+          });
+
+          const auditLogId = `AUD-APP-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+          txn.set(doc(db, 'auditLogs', auditLogId), {
+            logId: auditLogId,
+            transactionId: txnId,
+            withdrawalId: withdrawalId,
+            userId: resolvedUserId,
+            adminId,
+            action: `withdrawal_${action}_dispatched`,
+            module: 'admin_withdrawal',
+            oldValue: withdrawal.status,
+            newValue: newStatus,
+            ipAddress: ip,
+            timestamp: nowTs
+          });
+        });
+
+        await recordStatusTransition(db, {
+          withdrawalId,
+          previousStatus: currentStatus,
+          newStatus,
+          actor: adminId,
+          reason: `Approved & dispatched by admin via payout provider. TxHash: ${finalTxHash}`
+        });
+
+        await notifyUser(db, resolvedUserId, 'Withdrawal Dispatched', `Your withdrawal of ${withdrawal.amount} USDT was dispatched by admin. Status: ${newStatus}`);
+
+        return {
+          statusCode: 200,
+          body: { success: true, message: `Withdrawal successfully approved and dispatched (${newStatus}).`, txHash: finalTxHash }
+        };
+      } else {
+        return {
+          statusCode: 400,
+          body: { success: false, error: `Payout Provider Error: ${payoutResult.error}`, errorCode: payoutResult.errorCode || 'PAYOUT_DISPATCH_FAILED' }
         };
       }
     }
@@ -819,3 +891,5 @@ export const withdrawalService = {
     };
   }
 };
+
+export default withdrawalService;

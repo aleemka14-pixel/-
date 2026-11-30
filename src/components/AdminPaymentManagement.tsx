@@ -626,6 +626,44 @@ export const AdminPaymentManagement = memo(function AdminPaymentManagement({ db,
                         </>
                       )}
 
+                      {prov.id === 'sunpay' && (
+                        <>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold font-mono text-slate-500 uppercase">Sunpay / UPI Pay-in API Key</label>
+                            <input
+                              type="text"
+                              disabled={!isEditing}
+                              value={isEditing ? (editingCredentials.apiKey || '') : (prov.credentials.apiKey ? '••••••••••••••••' : '')}
+                              onChange={(e) => setEditingCredentials({ ...editingCredentials, apiKey: e.target.value })}
+                              className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-2.5 text-xs font-mono focus:border-emerald-500/30 focus:outline-none disabled:opacity-50"
+                              placeholder="e.g. live_key_..."
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold font-mono text-slate-500 uppercase">Sunpay / UPI Pay-in Secret (HMAC)</label>
+                            <input
+                              type="password"
+                              disabled={!isEditing}
+                              value={isEditing ? (editingCredentials.secret || '') : (prov.credentials.secret ? '••••••••••••••••' : '')}
+                              onChange={(e) => setEditingCredentials({ ...editingCredentials, secret: e.target.value })}
+                              className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-2.5 text-xs font-mono focus:border-emerald-500/30 focus:outline-none disabled:opacity-50"
+                              placeholder="Enter Sunpay HMAC Secret"
+                            />
+                          </div>
+                          <div className="space-y-1 md:col-span-2">
+                            <label className="text-[10px] font-bold font-mono text-slate-500 uppercase">Sunpay Base URL</label>
+                            <input
+                              type="text"
+                              disabled={!isEditing}
+                              value={isEditing ? (editingCredentials.baseUrl || '') : (prov.credentials.baseUrl || 'https://sunpaytm.quest')}
+                              onChange={(e) => setEditingCredentials({ ...editingCredentials, baseUrl: e.target.value })}
+                              className="w-full bg-black/20 border border-white/5 rounded-xl px-4 py-2.5 text-xs font-mono focus:border-emerald-500/30 focus:outline-none disabled:opacity-50"
+                              placeholder="https://sunpaytm.quest"
+                            />
+                          </div>
+                        </>
+                      )}
+
                       {prov.id === 'nowpayments' && (
                         <>
                           <div className="space-y-1">

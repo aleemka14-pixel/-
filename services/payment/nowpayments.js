@@ -151,23 +151,13 @@ export class NowpaymentsService {
       };
     }
 
-    // Validation 3: Check API Key (Fallback to Sandbox/Demo checkout if not configured)
+    // Validation 3: Check API Key
     if (!apiKey) {
-      console.warn("[NOWPayments Service] NOWPAYMENTS_API_KEY is missing. Generating Sandbox/Demo Checkout Order.");
-      const demoCheckoutUrl = `https://nowpayments.io/payment/?iid=${orderId}&payCurrency=${payCurrency}`;
+      console.error("[NOWPayments Service] NOWPAYMENTS_API_KEY is missing in environment variables.");
       return {
-        success: true,
-        paymentId: String(orderId),
-        invoice_url: demoCheckoutUrl,
-        checkout_url: demoCheckoutUrl,
-        payment_url: demoCheckoutUrl,
-        paymentUrl: demoCheckoutUrl,
-        amount: priceAmount,
-        currency: priceCurrency.toUpperCase(),
-        payCurrency: payCurrency,
-        status: 'pending',
-        isSandbox: true,
-        warning: "NOWPayments API key is missing. Order generated in Sandbox/Demo mode."
+        success: false,
+        error: "NOWPayments API key is missing or not configured on the server.",
+        status: 'failed'
       };
     }
 
@@ -186,6 +176,9 @@ export class NowpaymentsService {
 
     console.log(`[NOWPayments Service] Sending POST to ${endpoint}`, JSON.stringify({ ...payload, apiKey: '[PROTECTED]' }));
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000); // 12-second timeout for serverless gateways
+
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -193,8 +186,11 @@ export class NowpaymentsService {
           'x-api-key': apiKey,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       const responseText = await response.text();
       let data = {};
@@ -221,7 +217,16 @@ export class NowpaymentsService {
           status: 'pending'
         };
       } else {
-        const errMsg = data.message || data.error || `HTTP ${response.status}: ${responseText}`;
+        const isHtmlOrMarkup = responseText.includes('<') || responseText.includes(':root') || responseText.includes('Starting Server') || responseText.includes('body {');
+        let errMsg = data.message || data.error || '';
+        if (!errMsg) {
+          if (isHtmlOrMarkup) {
+            errMsg = `Payment gateway service is currently initializing or returning HTML (HTTP ${response.status}).`;
+          } else {
+            const cleanText = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 80);
+            errMsg = `Gateway returned HTTP ${response.status}${cleanText ? `: ${cleanText}` : ''}`;
+          }
+        }
         console.error(`[NOWPayments Service API Error]: ${errMsg}`);
         return {
           success: false,
@@ -229,6 +234,14 @@ export class NowpaymentsService {
         };
       }
     } catch (err) {
+      clearTimeout(timeoutId);
+      if (err.name === 'AbortError') {
+        console.error("[NOWPayments Service] Gateway request timed out after 12 seconds.");
+        return {
+          success: false,
+          error: "NOWPayments Gateway timed out. Please try again or choose another payment method."
+        };
+      }
       console.error("[NOWPayments Service Network Exception]:", err.message);
       return {
         success: false,

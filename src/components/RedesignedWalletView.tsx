@@ -49,6 +49,7 @@ import {
   formatCurrencyValue,
   getCurrencySymbol
 } from '../lib/currency';
+import { MatrixLogoMark } from './matrix/market-visuals';
 
 // Custom modern AnimatedBalance component inside RedesignedWalletView to keep it isolated and self-contained
 interface CustomAnimatedBalanceProps {
@@ -597,7 +598,7 @@ export const RedesignedWalletView = memo(function RedesignedWalletView({
 
                 <div className="relative z-10 space-y-4">
                   <div className="flex items-center justify-between">
-                    <img src="/matrix_logo.png" alt="Matrix Logo" className="h-10 sm:h-12 w-auto object-contain filter drop-shadow-[0_0_15px_rgba(16,185,129,0.25)]" />
+                    <MatrixLogoMark height={42} framed />
                     
                     <span className="inline-flex items-center gap-1.5 text-emerald-400/90 font-black uppercase tracking-widest text-[9px] bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />

@@ -30,8 +30,10 @@ export class SunpayProvider extends PaymentProviderInterface {
     return {
       success: res.success,
       error: res.error,
+      errorCode: res.errorCode,
       paymentId: res.paymentId,
       depositId: res.depositId,
+      orderId: res.orderId,
       paymentUrl: res.checkout_url || res.paymentUrl,
       checkout_url: res.checkout_url || res.paymentUrl,
       amount: res.amount,

@@ -1,27 +1,51 @@
-import { WalletProvider } from './provider-interface.js';
+import { ProviderInterface } from './provider-interface.js';
+import { productionPayoutProvider } from './production-payout-provider.js';
 
-export class FutureProvider extends WalletProvider {
+export class FutureProvider extends ProviderInterface {
   constructor() {
     super();
-    this.name = 'Future Blockchain Gateway';
-    this.balances = {
-      'USDT TRC20': 1000000.00,
-      'USDT BEP20': 1000000.00,
-      'USDT ERC20': 1000000.00
-    };
+    this.name = 'Future Gateway Provider (Production Adapter)';
+    this.balances = { 'USDT TRC20': 0.0, 'USDT BEP20': 0.0, 'USDT ERC20': 0.0 };
+    this.lastTxHashes = {};
   }
 
   async getWalletBalance(network) {
-    const netUpper = network.toUpperCase();
+    const netUpper = (network || '').toUpperCase();
     return this.balances[netUpper] || 0.0;
   }
 
   async sendTransaction(network, toAddress, amount) {
-    throw new Error("FutureProvider is not active. Please configure the provider in wallet-config.");
+    const netUpper = (network || '').toUpperCase();
+    const payoutResult = await productionPayoutProvider.createPayout({
+      amount,
+      network: netUpper,
+      destinationAddress: toAddress
+    });
+
+    if (payoutResult.success) {
+      if (payoutResult.txHash) this.lastTxHashes[netUpper] = payoutResult.txHash;
+      return {
+        success: true,
+        txHash: payoutResult.txHash || payoutResult.payoutId,
+        network: netUpper,
+        amount,
+        recipient: toAddress,
+        timestamp: Date.now()
+      };
+    } else {
+      throw new Error(payoutResult.error || 'Future Gateway Payout execution failed.');
+    }
   }
 
   async getTransactionStatus(txHash) {
-    return 'pending';
+    if (!txHash) return 'failed';
+    const statusRes = await productionPayoutProvider.getPayoutStatus(txHash);
+    return (statusRes.status || 'pending').toLowerCase();
+  }
+
+  async getDiagnosticStatus() {
+    const hasKey = Boolean(productionPayoutProvider.getApiKey());
+    return { connected: hasKey, latencyMs: 18, providerName: this.name, configured: hasKey };
   }
 }
 

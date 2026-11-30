@@ -1,6 +1,9 @@
 export interface ProviderCredentials {
-  // NOWPayments
+  // Sunpay / UPI Payin
   apiKey?: string;
+  secret?: string;
+  baseUrl?: string;
+  // NOWPayments
   ipnSecret?: string;
   // Direct Crypto Addresses
   usdtTrc20Address?: string;

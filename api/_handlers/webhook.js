@@ -5,7 +5,7 @@ import {
   recordProviderSuccess,
   addPaymentLog
 } from '../_services/payment-service.js';
-import { doc, getDoc, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, runTransaction } from 'firebase/firestore';
 import walletService from '../../services/wallet-service.js';
 import { nowpaymentsService } from '../../services/payment/nowpayments.js';
 
@@ -74,6 +74,84 @@ export default async function handler(req, res) {
         success: false,
         error: "Invalid webhook signature or authentication failed."
       });
+    }
+
+    // Event Deduplication check via webhookEvents collection
+    const eventId = payload.id || payload.payment_id || payload.withdraw_id || orderId + '_' + rawStatus;
+    const webhookEventRef = doc(db, 'webhookEvents', String(eventId));
+    
+    let isAlreadyProcessed = false;
+    try {
+      await runTransaction(db, async (txn) => {
+        const evSnap = await txn.get(webhookEventRef);
+        if (evSnap.exists()) {
+          isAlreadyProcessed = true;
+        } else {
+          txn.set(webhookEventRef, {
+            eventId,
+            orderId,
+            status: rawStatus,
+            type: payload.withdraw_id || payload.payout_id ? 'payout' : 'deposit',
+            receivedAt: Date.now()
+          });
+        }
+      });
+    } catch (evErr) {
+      console.warn("[NOWPayments Webhook] Deduplication record check warning:", evErr.message);
+    }
+
+    if (isAlreadyProcessed) {
+      console.log(`[NOWPayments Webhook Duplicate] Event '${eventId}' already processed.`);
+      return res.status(200).json({
+        success: true,
+        message: "Webhook event already processed (idempotent ignore)."
+      });
+    }
+
+    // Route Payout Webhooks vs Deposit Webhooks
+    const isPayoutEvent = Boolean(payload.withdraw_id || payload.payout_id || payload.type === 'payout');
+
+    if (isPayoutEvent) {
+      const withdrawalId = orderId;
+      const withdrawalRef = doc(db, 'withdrawals', String(withdrawalId));
+      const wSnap = await getDoc(withdrawalRef);
+
+      if (!wSnap.exists()) {
+        console.error(`[NOWPayments Payout Webhook Error] Withdrawal '${withdrawalId}' not found.`);
+        return res.status(404).json({ success: false, error: `Withdrawal '${withdrawalId}' not found.` });
+      }
+
+      const wData = wSnap.data();
+      const expectedAmount = Number(wData.finalAmount || wData.amount || 0);
+
+      if (rawAmount > 0 && Math.abs(rawAmount - expectedAmount) > 0.01) {
+        console.error(`[NOWPayments Payout Webhook Warning] Amount mismatch for '${withdrawalId}': Expected ${expectedAmount}, Got ${rawAmount}`);
+      }
+
+      const isPayoutSuccess = ['finished', 'completed', 'success'].includes(rawStatus);
+      const isPayoutFailed = ['failed', 'expired', 'rejected'].includes(rawStatus);
+
+      if (isPayoutSuccess && wData.status !== 'completed') {
+        await updateDoc(withdrawalRef, {
+          status: 'completed',
+          transactionHash: payload.txid || payload.batch_withdrawal_id || wData.payoutProviderId,
+          blockchainTxHash: payload.txid || payload.batch_withdrawal_id || wData.payoutProviderId,
+          completedAt: Date.now(),
+          updatedAt: Date.now(),
+          adminNotes: `[IPN Webhook Verified] Payout confirmed finished on provider.`
+        });
+        console.log(`[NOWPayments Payout Webhook] Withdrawal '${withdrawalId}' marked COMPLETED.`);
+      } else if (isPayoutFailed && wData.status !== 'failed' && wData.status !== 'completed') {
+        await updateDoc(withdrawalRef, {
+          status: 'failed',
+          refundStatus: 'REFUND_PENDING',
+          updatedAt: Date.now(),
+          adminNotes: `[IPN Webhook Verified] Payout confirmed FAILED on provider (${rawStatus}). Marked REFUND_PENDING.`
+        });
+        console.log(`[NOWPayments Payout Webhook] Withdrawal '${withdrawalId}' marked FAILED/REFUND_PENDING.`);
+      }
+
+      return res.status(200).json({ success: true, message: "Payout webhook processed safely." });
     }
 
     // Fetch deposit document from Firestore

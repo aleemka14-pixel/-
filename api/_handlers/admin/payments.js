@@ -3,15 +3,16 @@ import {
   collection, 
   query, 
   where, 
-  orderBy, 
   limit as limitDoc, 
   getDocs, 
   doc, 
   getDoc, 
-  updateDoc 
+  updateDoc,
+  setDoc 
 } from 'firebase/firestore';
 import walletService from '../../../services/wallet-service.js';
 import { withdrawalService } from '../../../backend/services/withdrawal-service.js';
+import { reconcileUserWallet, reconcileAllWallets } from '../../../backend/services/reconciliation-service.js';
 
 /**
  * Vercel Serverless Function Handler: admin/payments
@@ -22,7 +23,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, x-admin-token'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, x-admin-token, X-Admin-Passkey'
   );
 
   if (req.method === 'OPTIONS') {
@@ -59,10 +60,11 @@ export default async function handler(req, res) {
 
       recentWithdrawalsSnap.forEach((wSnap) => {
         const w = wSnap.data();
-        if (w.status === 'completed') {
+        const st = (w.status || '').toLowerCase();
+        if (st === 'completed') {
           totalWithdrawalVol += Number(w.amount || 0);
           completedWithdrawals++;
-        } else if (w.status === 'pending') {
+        } else if (st === 'pending' || st === 'pending_review' || st === 'processing' || st === 'approved') {
           pendingWithdrawals++;
         }
       });
@@ -146,6 +148,92 @@ export default async function handler(req, res) {
         success: true,
         count: withdrawals.length,
         withdrawals
+      });
+    }
+
+    if (action === 'get_withdrawal_details') {
+      const { withdrawalId } = req.body || req.query || {};
+      if (!withdrawalId) {
+        return res.status(400).json({ success: false, error: 'Missing withdrawalId parameter.' });
+      }
+
+      const wRef = doc(db, 'withdrawals', withdrawalId);
+      const wSnap = await getDoc(wRef);
+
+      if (!wSnap.exists()) {
+        return res.status(404).json({ success: false, error: `Withdrawal '${withdrawalId}' not found.` });
+      }
+
+      const withdrawalData = { id: wSnap.id, ...wSnap.data() };
+      const userId = withdrawalData.userId || withdrawalData.playerId;
+
+      // Fetch status timeline history
+      const historyRef = collection(db, 'withdrawal_status_history');
+      const hQuery = query(historyRef, where('withdrawalId', '==', withdrawalId));
+      const hSnap = await getDocs(hQuery);
+
+      const statusTimeline = [];
+      hSnap.forEach((d) => statusTimeline.push({ id: d.id, ...d.data() }));
+      statusTimeline.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+      // Fetch user wallet address history
+      const addrRef = collection(db, 'wallet_address_history');
+      const aQuery = query(addrRef, where('userId', '==', userId));
+      const aSnap = await getDocs(aQuery);
+
+      const addressHistory = [];
+      aSnap.forEach((d) => addressHistory.push({ id: d.id, ...d.data() }));
+      addressHistory.sort((a, b) => (b.changedAt || b.timestamp || 0) - (a.changedAt || a.timestamp || 0));
+
+      return res.status(200).json({
+        success: true,
+        withdrawal: withdrawalData,
+        statusTimeline,
+        addressHistory
+      });
+    }
+
+    if (action === 'run_reconciliation') {
+      const { userId } = req.body || req.query || {};
+
+      if (userId) {
+        const result = await reconcileUserWallet(db, userId);
+        return res.status(200).json({ success: true, result });
+      } else {
+        const batchResult = await reconcileAllWallets(db, limitVal);
+        return res.status(200).json({ success: true, batchResult });
+      }
+    }
+
+    if (action === 'update_risk_settings') {
+      const {
+        maxWithdrawalAmountPerDay,
+        maxWithdrawalCountPerDay,
+        accountAgeReviewHours,
+        walletChangeLockHours,
+        highRiskThreshold,
+        mediumRiskThreshold,
+        autoWithdrawEnabled
+      } = req.body || {};
+
+      const settingsRef = doc(db, 'config', 'withdrawal_settings');
+      const updatedData = {
+        maxWithdrawalAmountPerDay: Number(maxWithdrawalAmountPerDay || 5000),
+        maxWithdrawalCountPerDay: Number(maxWithdrawalCountPerDay || 3),
+        accountAgeReviewHours: Number(accountAgeReviewHours || 24),
+        walletChangeLockHours: Number(walletChangeLockHours || 24),
+        highRiskThreshold: Number(highRiskThreshold || 70),
+        mediumRiskThreshold: Number(mediumRiskThreshold || 40),
+        autoWithdrawEnabled: autoWithdrawEnabled !== undefined ? Boolean(autoWithdrawEnabled) : true,
+        updatedAt: Date.now()
+      };
+
+      await setDoc(settingsRef, updatedData, { merge: true });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Risk Engine and Withdrawal settings updated successfully.',
+        settings: updatedData
       });
     }
 
@@ -234,7 +322,7 @@ export default async function handler(req, res) {
 
     return res.status(400).json({
       success: false,
-      error: `Unknown admin action '${action}'. Supported: summary, list_deposits, list_withdrawals, retry_deposit, payment_logs`
+      error: `Unknown admin action '${action}'. Supported: summary, list_deposits, list_withdrawals, get_withdrawal_details, run_reconciliation, update_risk_settings, retry_deposit, payment_logs`
     });
 
   } catch (err) {

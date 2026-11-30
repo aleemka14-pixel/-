@@ -3,6 +3,7 @@ import path from 'path';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { withdrawalService } from '../../../backend/services/withdrawal-service.js';
+import { verifyAdminAuth } from '../../../backend/utils/auth-verifier.js';
 
 let firebaseConfig;
 try {
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
+    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, X-Admin-Passkey'
   );
 
   if (req.method === 'OPTIONS') {
@@ -60,16 +61,26 @@ export default async function handler(req, res) {
 
   const ip = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1';
 
+  // Server-Side Admin Authorization Check
+  const adminCheck = await verifyAdminAuth(req, db);
+  if (!adminCheck.authorized) {
+    return res.status(403).json({
+      success: false,
+      error: adminCheck.error,
+      errorCode: adminCheck.errorCode || 'FORBIDDEN'
+    });
+  }
+
   try {
-    const { withdrawalId, action, notes, transactionHash, adminId, adminRole } = req.body;
+    const { withdrawalId, action, notes, transactionHash } = req.body || {};
 
     const result = await withdrawalService.processWithdrawal(db, {
       withdrawalId,
       action,
       notes,
       transactionHash,
-      adminId,
-      adminRole,
+      adminId: adminCheck.adminId || 'Admin',
+      adminRole: adminCheck.role || 'Super Admin',
       ip
     });
 
