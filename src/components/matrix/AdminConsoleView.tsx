@@ -158,23 +158,23 @@ export function AdminConsoleView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="text-[10px] font-mono tracking-wider text-[#a7e887]">
+          <div className="text-[10px] font-mono tracking-wider text-[#39FF79]">
             MATRIX ADMIN CONSOLE · ROLE: {overview.actor?.role?.toUpperCase()}
           </div>
-          <h1 className="font-display text-2xl font-bold text-[#f0f8f2] mt-1">
+          <h1 className="font-display text-2xl font-bold text-[#ECFDF1] mt-1">
             Exchange Operations, Risk & Settlement
           </h1>
         </div>
         <button
           onClick={loadAdmin}
-          className="px-3.5 py-2 rounded-xl border border-[#2a3e2f] bg-[#101a13] text-xs font-medium text-[#c4f596] inline-flex items-center gap-2 cursor-pointer"
+          className="matrix-btn-secondary px-3.5 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
         >
-          <RefreshCw size={14} /> Refresh Data
+          <RefreshCw size={14} className="text-[#39FF79]" /> Refresh Data
         </button>
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#0b140e] border border-[#1d2d22]">
+      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#050C08] border border-[rgba(80,255,130,0.16)]">
         {[
           ['analytics', 'Analytics'],
           ['markets', 'Markets & Resolution'],
@@ -188,7 +188,7 @@ export function AdminConsoleView({
             key={id}
             onClick={() => setTab(id as any)}
             className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-              tab === id ? 'bg-[#1b2e20] text-[#c9ff9a]' : 'text-[#839689] hover:text-[#dce9df]'
+              tab === id ? 'bg-[#174D2C] text-[#8BFFAA]' : 'text-[#708D79] hover:text-[#ECFDF1]'
             }`}
           >
             {label}
@@ -207,19 +207,19 @@ export function AdminConsoleView({
               { label: 'OPEN / RESOLVED MARKETS', value: `${kpis.openMarkets || 0} / ${kpis.resolvedMarkets || 0}` },
             ].map((c) => (
               <div key={c.label} className="matrix-surface rounded-xl p-4">
-                <div className="text-[10px] font-mono text-[#7c9082]">{c.label}</div>
-                <div className="font-display text-2xl font-bold text-[#eaf2ec] tabular-nums mt-1.5">{c.value}</div>
+                <div className="text-[10px] font-mono text-[#708D79]">{c.label}</div>
+                <div className="font-display text-2xl font-bold text-[#ECFDF1] tabular-nums mt-1.5">{c.value}</div>
               </div>
             ))}
           </div>
 
-          <div className="flex justify-end gap-1 p-1 rounded-lg bg-[#0b140e] border border-[#1d2d22] w-fit ml-auto">
+          <div className="flex justify-end gap-1 p-1 rounded-lg bg-[#050C08] border border-[rgba(80,255,130,0.16)] w-fit ml-auto">
             {(['7d', '30d', 'all'] as const).map((df) => (
               <button
                 key={df}
                 onClick={() => setDateFilter(df)}
                 className={`px-3 py-1 text-xs font-mono rounded-md uppercase cursor-pointer ${
-                  dateFilter === df ? 'bg-[#1b2e20] text-[#c9ff9a]' : 'text-[#7c9082]'
+                  dateFilter === df ? 'bg-[#174D2C] text-[#8BFFAA]' : 'text-[#708D79]'
                 }`}
               >
                 {df}
@@ -229,30 +229,30 @@ export function AdminConsoleView({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="matrix-surface rounded-2xl p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-[#eaf2ec]">Trading Volume (USD)</h3>
+              <h3 className="text-sm font-semibold text-[#ECFDF1]">Trading Volume (USD)</h3>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1b2b20" vertical={false} />
-                    <XAxis dataKey="day" stroke="#627868" tick={{ fontSize: 11 }} />
-                    <YAxis stroke="#627868" tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0c1610', borderColor: '#2a4130', borderRadius: '10px', fontSize: '12px' }} />
-                    <Bar dataKey="volume" fill="#a9ed86" radius={[6, 6, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(80,255,130,0.12)" vertical={false} />
+                    <XAxis dataKey="day" stroke="#708D79" tick={{ fontSize: 11 }} />
+                    <YAxis stroke="#708D79" tick={{ fontSize: 11 }} />
+                    <Tooltip contentStyle={{ backgroundColor: '#050C08', borderColor: 'rgba(80,255,130,0.28)', borderRadius: '10px', fontSize: '12px' }} />
+                    <Bar dataKey="volume" fill="#39FF79" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             <div className="matrix-surface rounded-2xl p-5 space-y-4">
-              <h3 className="text-sm font-semibold text-[#eaf2ec]">Fee Revenue & Active Users</h3>
+              <h3 className="text-sm font-semibold text-[#ECFDF1]">Fee Revenue & Active Users</h3>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1b2b20" vertical={false} />
-                    <XAxis dataKey="day" stroke="#627868" tick={{ fontSize: 11 }} />
-                    <YAxis stroke="#627868" tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={{ backgroundColor: '#0c1610', borderColor: '#2a4130', borderRadius: '10px', fontSize: '12px' }} />
-                    <Area type="monotone" dataKey="fees" stroke="#62d88b" fill="#62d88b" fillOpacity={0.2} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(80,255,130,0.12)" vertical={false} />
+                    <XAxis dataKey="day" stroke="#708D79" tick={{ fontSize: 11 }} />
+                    <YAxis stroke="#708D79" tick={{ fontSize: 11 }} />
+                    <Tooltip contentStyle={{ backgroundColor: '#050C08', borderColor: 'rgba(80,255,130,0.28)', borderRadius: '10px', fontSize: '12px' }} />
+                    <Area type="monotone" dataKey="fees" stroke="#39FF79" fill="#39FF79" fillOpacity={0.18} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -323,12 +323,12 @@ export function AdminConsoleView({
                   placeholder="Market Question Title"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="md:col-span-2 h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input md:col-span-2 h-10 px-3 rounded-xl text-xs"
                 />
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 >
                   {(overview.categories || []).map((c: any) => (
                     <option key={c.id} value={c.name}>{c.name}</option>
@@ -339,7 +339,7 @@ export function AdminConsoleView({
                 <select
                   value={newFormat}
                   onChange={(e) => setNewFormat(e.target.value as any)}
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 >
                   <option value="binary">Binary YES / NO</option>
                   <option value="multi">Multi-Outcome</option>
@@ -347,7 +347,7 @@ export function AdminConsoleView({
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as any)}
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 >
                   <option value="Open">Open Immediately</option>
                   <option value="Pending Approval">Pending Approval</option>
@@ -360,13 +360,13 @@ export function AdminConsoleView({
                   value={newInitialYes}
                   onChange={(e) => setNewInitialYes(e.target.value)}
                   placeholder="Initial YES ¢"
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs font-mono text-[#eaf2ec] outline-none"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs font-mono tabular-nums"
                 />
                 <input
                   value={newSource}
                   onChange={(e) => setNewSource(e.target.value)}
                   placeholder="Resolution Source"
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 />
               </div>
               {newFormat === 'multi' && (
@@ -374,7 +374,7 @@ export function AdminConsoleView({
                   value={newOutcomesText}
                   onChange={(e) => setNewOutcomesText(e.target.value)}
                   placeholder="Comma-separated Label:Price e.g. Candidate A:45, Candidate B:40, Other:15"
-                  className="w-full h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                  className="matrix-input w-full h-10 px-3 rounded-xl text-xs"
                 />
               )}
               <textarea
@@ -383,7 +383,7 @@ export function AdminConsoleView({
                 placeholder="Market description (min 15 chars)"
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
-                className="w-full p-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                className="matrix-input w-full p-3 rounded-xl text-xs"
               />
               <textarea
                 required
@@ -391,7 +391,7 @@ export function AdminConsoleView({
                 placeholder="Authoritative resolution rules (min 10 chars)"
                 value={newRules}
                 onChange={(e) => setNewRules(e.target.value)}
-                className="w-full p-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec] outline-none"
+                className="matrix-input w-full p-3 rounded-xl text-xs"
               />
               <button className="matrix-btn-primary px-5 py-2.5 rounded-xl text-xs cursor-pointer">
                 Publish Market Contract
@@ -402,10 +402,10 @@ export function AdminConsoleView({
           {resolvingMarket && (
             <div className="matrix-surface-elevated rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#c4f596] flex items-center gap-2">
-                  <Scale size={15} /> Settle Market: {resolvingMarket.title}
+                <h3 className="text-sm font-semibold text-[#8BFFAA] flex items-center gap-2">
+                  <Scale size={15} className="text-[#39FF79]" /> Settle Market: {resolvingMarket.title}
                 </h3>
-                <button onClick={() => setResolvingMarket(null)} className="text-xs text-[#839689] cursor-pointer">
+                <button onClick={() => setResolvingMarket(null)} className="text-xs text-[#708D79] hover:text-[#ECFDF1] cursor-pointer">
                   Cancel
                 </button>
               </div>
@@ -413,7 +413,7 @@ export function AdminConsoleView({
                 <select
                   value={winningOutcomeId}
                   onChange={(e) => setWinningOutcomeId(e.target.value)}
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 >
                   {(resolvingMarket.outcomes || []).map((o: any) => (
                     <option key={o.id} value={o.id}>
@@ -425,7 +425,7 @@ export function AdminConsoleView({
                   value={resolutionNote}
                   onChange={(e) => setResolutionNote(e.target.value)}
                   placeholder="Authoritative resolution citation / note"
-                  className="h-10 px-3 rounded-xl border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]"
+                  className="matrix-input h-10 px-3 rounded-xl text-xs"
                 />
               </div>
               <div className="flex flex-wrap gap-3">
@@ -473,7 +473,7 @@ export function AdminConsoleView({
 
           <div className="matrix-surface rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#1d2d22] text-[10px] font-mono text-[#7c9082] bg-[#0b140e]">
+              <thead className="border-b border-[rgba(80,255,130,0.14)] text-[10px] font-mono text-[#708D79] bg-[#050C08]/80">
                 <tr>
                   <th className="py-3 px-4">MARKET</th>
                   <th className="py-3 px-4">CATEGORY</th>
@@ -483,12 +483,12 @@ export function AdminConsoleView({
                   <th className="py-3 px-4 text-right">CONTROLS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#18261d] tabular-nums">
+              <tbody className="divide-y divide-[rgba(80,255,130,0.08)] tabular-nums">
                 {(overview.markets || []).map((m: any) => (
-                  <tr key={m.id} className="hover:bg-[#121f16]">
-                    <td className="py-3 px-4 font-medium text-[#eaf2ec] max-w-xs truncate">{m.title}</td>
-                    <td className="py-3 px-4 text-[#8ea293]">{m.category}</td>
-                    <td className="py-3 px-4 font-mono text-[#a9ed86]">{m.status}</td>
+                  <tr key={m.id} className="hover:bg-[#0E1B14]/70 transition-colors">
+                    <td className="py-3 px-4 font-medium text-[#ECFDF1] max-w-xs truncate">{m.title}</td>
+                    <td className="py-3 px-4 text-[#84A38D]">{m.category}</td>
+                    <td className="py-3 px-4 font-mono text-[#39FF79]">{m.status}</td>
                     <td className="py-3 px-4 text-right font-mono">{m.yesPrice}¢</td>
                     <td className="py-3 px-4 text-right font-mono">${Math.round(m.volumeTotal).toLocaleString()}</td>
                     <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
@@ -499,7 +499,7 @@ export function AdminConsoleView({
                             await loadAdmin();
                             onMarketsChanged();
                           }}
-                          className="text-[#a9ed86] hover:underline cursor-pointer"
+                          className="text-[#39FF79] hover:underline cursor-pointer"
                         >
                           Open
                         </button>
@@ -522,7 +522,7 @@ export function AdminConsoleView({
                             setResolvingMarket(m);
                             setWinningOutcomeId(m.outcomes?.[0]?.id || 'yes');
                           }}
-                          className="text-[#c4f596] hover:underline cursor-pointer"
+                          className="text-[#8BFFAA] hover:underline cursor-pointer"
                         >
                           Resolve
                         </button>
@@ -540,23 +540,23 @@ export function AdminConsoleView({
       {tab === 'surveillance' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="matrix-surface rounded-2xl p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-[#eaf2ec]">Fee, Risk & Jurisdiction Controls</h3>
+            <h3 className="text-sm font-semibold text-[#ECFDF1]">Fee, Risk & Jurisdiction Controls</h3>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <label className="block">
-                <span className="text-[#839689]">Taker Fee (bps)</span>
-                <input value={takerFeeBps} onChange={(e) => setTakerFeeBps(e.target.value)} className="w-full h-9 px-3 mt-1 rounded-lg border border-[#2a3e2f] bg-[#0a120d] font-mono text-[#eaf2ec]" />
+                <span className="text-[#84A38D]">Taker Fee (bps)</span>
+                <input value={takerFeeBps} onChange={(e) => setTakerFeeBps(e.target.value)} className="matrix-input w-full h-9 px-3 mt-1 rounded-lg font-mono tabular-nums" />
               </label>
               <label className="block">
-                <span className="text-[#839689]">Maker Fee (bps)</span>
-                <input value={makerFeeBps} onChange={(e) => setMakerFeeBps(e.target.value)} className="w-full h-9 px-3 mt-1 rounded-lg border border-[#2a3e2f] bg-[#0a120d] font-mono text-[#eaf2ec]" />
+                <span className="text-[#84A38D]">Maker Fee (bps)</span>
+                <input value={makerFeeBps} onChange={(e) => setMakerFeeBps(e.target.value)} className="matrix-input w-full h-9 px-3 mt-1 rounded-lg font-mono tabular-nums" />
               </label>
               <label className="block">
-                <span className="text-[#839689]">Max Market Exposure ($)</span>
-                <input value={maxExposure} onChange={(e) => setMaxExposure(e.target.value)} className="w-full h-9 px-3 mt-1 rounded-lg border border-[#2a3e2f] bg-[#0a120d] font-mono text-[#eaf2ec]" />
+                <span className="text-[#84A38D]">Max Market Exposure ($)</span>
+                <input value={maxExposure} onChange={(e) => setMaxExposure(e.target.value)} className="matrix-input w-full h-9 px-3 mt-1 rounded-lg font-mono tabular-nums" />
               </label>
               <label className="block">
-                <span className="text-[#839689]">Blocked Jurisdictions (ISO)</span>
-                <input value={blockedGeo} onChange={(e) => setBlockedGeo(e.target.value)} className="w-full h-9 px-3 mt-1 rounded-lg border border-[#2a3e2f] bg-[#0a120d] font-mono text-[#eaf2ec]" />
+                <span className="text-[#84A38D]">Blocked Jurisdictions (ISO)</span>
+                <input value={blockedGeo} onChange={(e) => setBlockedGeo(e.target.value)} className="matrix-input w-full h-9 px-3 mt-1 rounded-lg font-mono" />
               </label>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -587,16 +587,16 @@ export function AdminConsoleView({
               </button>
             </div>
 
-            <div className="pt-4 border-t border-[#1c2b21] space-y-2.5">
-              <div className="text-xs font-medium text-[#dce9df]">Platform Announcement Banner</div>
+            <div className="pt-4 border-t border-[rgba(80,255,130,0.12)] space-y-2.5">
+              <div className="text-xs font-medium text-[#ECFDF1]">Platform Announcement Banner</div>
               <input
                 value={announcementText}
                 onChange={(e) => setAnnouncementText(e.target.value)}
                 placeholder="System announcement message..."
-                className="w-full h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]"
+                className="matrix-input w-full h-9 px-3 rounded-lg text-xs"
               />
               <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs text-[#9ab09f]">
+                <label className="flex items-center gap-2 text-xs text-[#84A38D]">
                   <input type="checkbox" checked={announcementEnabled} onChange={(e) => setAnnouncementEnabled(e.target.checked)} />
                   Display announcement banner
                 </label>
@@ -606,7 +606,7 @@ export function AdminConsoleView({
                     onNotify('Announcement updated.', 'success');
                     onMarketsChanged();
                   }}
-                  className="px-3.5 py-1.5 rounded-lg border border-[#2f4735] bg-[#142218] text-xs text-[#c4f596] cursor-pointer"
+                  className="matrix-btn-secondary px-3.5 py-1.5 rounded-lg text-xs cursor-pointer"
                 >
                   Publish Banner
                 </button>
@@ -615,20 +615,20 @@ export function AdminConsoleView({
           </div>
 
           <div className="matrix-surface rounded-2xl p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-[#eaf2ec]">
+            <h3 className="text-sm font-semibold text-[#ECFDF1]">
               Risk Events & Live Order Surveillance ({overview.riskEvents?.length || 0})
             </h3>
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {(overview.riskEvents || []).length === 0 ? (
-                <div className="text-xs text-[#7c9082] py-8 text-center">No risk alerts triggered.</div>
+                <div className="text-xs text-[#708D79] py-8 text-center">No risk alerts triggered.</div>
               ) : (
                 overview.riskEvents.map((r: any) => (
-                  <div key={r.id} className="p-3 rounded-xl bg-[#0a120d] border border-[#1d2d22] text-xs">
+                  <div key={r.id} className="p-3 rounded-xl bg-[#050C08] border border-[rgba(80,255,130,0.14)] text-xs">
                     <div className="flex justify-between font-mono text-[11px]">
                       <span className="text-amber-400">{r.eventType}</span>
-                      <span className="text-[#7c9082]">{new Date(r.timestamp).toLocaleTimeString()}</span>
+                      <span className="text-[#708D79]">{new Date(r.timestamp).toLocaleTimeString()}</span>
                     </div>
-                    <p className="text-[#dce9df] mt-1">{r.message}</p>
+                    <p className="text-[#ECFDF1] mt-1">{r.message}</p>
                   </div>
                 ))
               )}
@@ -641,14 +641,14 @@ export function AdminConsoleView({
       {tab === 'providers' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="matrix-surface rounded-2xl p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-[#eaf2ec]">Exchange Provider Adapters (Model A & Model B)</h3>
+            <h3 className="text-sm font-semibold text-[#ECFDF1]">Exchange Provider Adapters (Model A & Model B)</h3>
             <div className="space-y-3">
               {(overview.providers || []).map((p: any) => (
-                <div key={p.id} className="p-4 rounded-xl bg-[#0a120d] border border-[#1d2d22] space-y-2">
+                <div key={p.id} className="p-4 rounded-xl bg-[#050C08] border border-[rgba(80,255,130,0.14)] space-y-2">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-semibold text-[#eaf2ec]">{p.name}</div>
-                      <div className="text-[11px] font-mono text-[#7c9082]">
+                      <div className="text-xs font-semibold text-[#ECFDF1]">{p.name}</div>
+                      <div className="text-[11px] font-mono text-[#708D79]">
                         {p.executionModel} · Status: {p.healthStatus} · {p.configured ? 'Credentials Set' : 'Unconfigured'}
                       </div>
                     </div>
@@ -659,7 +659,7 @@ export function AdminConsoleView({
                           onNotify(r.message || `Synced ${p.name}`, r.synced ? 'success' : 'info');
                           loadAdmin();
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-[#2a3e2f] text-[11px] text-[#c4f596] cursor-pointer"
+                        className="matrix-btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
                       >
                         Sync
                       </button>
@@ -669,27 +669,27 @@ export function AdminConsoleView({
                             await matrixApi.toggleProvider(p.id, !p.enabled);
                             loadAdmin();
                           }}
-                          className="px-2.5 py-1.5 rounded-lg border border-[#2a3e2f] text-[11px] text-[#eaf2ec] cursor-pointer"
+                          className="matrix-btn-secondary px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
                         >
                           {p.enabled ? 'Disable' : 'Enable'}
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-[#84998a]">{p.description}</p>
+                  <p className="text-[11px] text-[#84A38D]">{p.description}</p>
                 </div>
               ))}
             </div>
           </div>
 
           <div className="matrix-surface rounded-2xl p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-[#eaf2ec]">Market Categories</h3>
+            <h3 className="text-sm font-semibold text-[#ECFDF1]">Market Categories</h3>
             <div className="flex gap-2">
               <input
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
                 placeholder="New category name..."
-                className="flex-1 h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]"
+                className="matrix-input flex-1 h-9 px-3 rounded-lg text-xs"
               />
               <button
                 onClick={async () => {
@@ -705,11 +705,11 @@ export function AdminConsoleView({
                 Add Category
               </button>
             </div>
-            <div className="divide-y divide-[#18261d]">
+            <div className="divide-y divide-[rgba(80,255,130,0.08)]">
               {(overview.categories || []).map((c: any) => (
                 <div key={c.id} className="py-2.5 flex justify-between text-xs">
-                  <span className="text-[#eaf2ec] font-medium">{c.name}</span>
-                  <span className="font-mono text-[#7c9082]">{c.slug}</span>
+                  <span className="text-[#ECFDF1] font-medium">{c.name}</span>
+                  <span className="font-mono text-[#708D79]">{c.slug}</span>
                 </div>
               ))}
             </div>
@@ -721,19 +721,19 @@ export function AdminConsoleView({
       {tab === 'users' && (
         <div className="space-y-6">
           <div className="matrix-surface rounded-2xl p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-[#eaf2ec]">Administrative Wallet Adjustment (Double-Entry Audited)</h3>
+            <h3 className="text-sm font-semibold text-[#ECFDF1]">Administrative Wallet Adjustment (Double-Entry Audited)</h3>
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-              <select value={adjUserId} onChange={(e) => setAdjUserId(e.target.value)} className="h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]">
+              <select value={adjUserId} onChange={(e) => setAdjUserId(e.target.value)} className="matrix-input h-9 px-3 rounded-lg text-xs">
                 {(overview.users || []).map((u: any) => (
                   <option key={u.id} value={u.id}>{u.email || u.displayName}</option>
                 ))}
               </select>
-              <select value={adjMode} onChange={(e) => setAdjMode(e.target.value as any)} className="h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]">
+              <select value={adjMode} onChange={(e) => setAdjMode(e.target.value as any)} className="matrix-input h-9 px-3 rounded-lg text-xs">
                 <option value="demo">Demo Wallet</option>
                 <option value="production">Production Wallet</option>
               </select>
-              <input type="number" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="Delta USD" className="h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs font-mono text-[#eaf2ec]" />
-              <input value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Audit reason" className="h-9 px-3 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]" />
+              <input type="number" value={adjDelta} onChange={(e) => setAdjDelta(e.target.value)} placeholder="Delta USD" className="matrix-input h-9 px-3 rounded-lg text-xs font-mono tabular-nums" />
+              <input value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Audit reason" className="matrix-input h-9 px-3 rounded-lg text-xs" />
               <button
                 onClick={async () => {
                   try {
@@ -758,7 +758,7 @@ export function AdminConsoleView({
 
           <div className="matrix-surface rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#1d2d22] text-[10px] font-mono text-[#7c9082] bg-[#0b140e]">
+              <thead className="border-b border-[rgba(80,255,130,0.14)] text-[10px] font-mono text-[#708D79] bg-[#050C08]/80">
                 <tr>
                   <th className="py-3 px-4">USER</th>
                   <th className="py-3 px-4">ROLE</th>
@@ -768,12 +768,12 @@ export function AdminConsoleView({
                   <th className="py-3 px-4 text-right">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#18261d] tabular-nums">
+              <tbody className="divide-y divide-[rgba(80,255,130,0.08)] tabular-nums">
                 {(overview.users || []).map((u: any) => (
-                  <tr key={u.id} className="hover:bg-[#121f16]">
+                  <tr key={u.id} className="hover:bg-[#0E1B14]/70 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-medium text-[#eaf2ec]">{u.displayName}</div>
-                      <div className="text-[11px] text-[#7c9082]">{u.email}</div>
+                      <div className="font-medium text-[#ECFDF1]">{u.displayName}</div>
+                      <div className="text-[11px] text-[#708D79]">{u.email}</div>
                     </td>
                     <td className="py-3 px-4">
                       <select
@@ -787,7 +787,7 @@ export function AdminConsoleView({
                             onNotify(err.message, 'error');
                           }
                         }}
-                        className="h-8 px-2 rounded-lg border border-[#2a3e2f] bg-[#0a120d] text-xs text-[#eaf2ec]"
+                        className="matrix-input h-8 px-2 rounded-lg text-xs"
                       >
                         {['Super Admin', 'Admin', 'Moderator', 'Support Agent', 'Standard User'].map((r) => (
                           <option key={r} value={r}>{r}</option>
@@ -803,7 +803,7 @@ export function AdminConsoleView({
                           await matrixApi.manageUser({ userId: u.id, kycDecision: 'verified', riskTier: 'low' });
                           loadAdmin();
                         }}
-                        className="text-[#a9ed86] hover:underline cursor-pointer"
+                        className="text-[#39FF79] hover:underline cursor-pointer"
                       >
                         Approve KYC
                       </button>
@@ -848,26 +848,26 @@ export function AdminConsoleView({
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="matrix-surface rounded-xl p-4">
-              <div className="text-[10px] font-mono text-[#7c9082]">API HEALTH</div>
-              <div className="font-mono text-sm font-semibold text-[#a9ed86] mt-1">{health?.status || 'online'}</div>
+              <div className="text-[10px] font-mono text-[#708D79]">API HEALTH</div>
+              <div className="font-mono text-sm font-semibold text-[#39FF79] mt-1">{health?.status || 'online'}</div>
             </div>
             <div className="matrix-surface rounded-xl p-4">
-              <div className="text-[10px] font-mono text-[#7c9082]">DATABASE</div>
-              <div className="font-mono text-sm font-semibold text-[#eaf2ec] mt-1">{health?.matrixDatabase?.backend || health?.database || 'connected'}</div>
+              <div className="text-[10px] font-mono text-[#708D79]">DATABASE</div>
+              <div className="font-mono text-sm font-semibold text-[#ECFDF1] mt-1">{health?.matrixDatabase?.backend || health?.database || 'connected'}</div>
             </div>
             <div className="matrix-surface rounded-xl p-4">
-              <div className="text-[10px] font-mono text-[#7c9082]">WEBSOCKET CLIENTS</div>
-              <div className="font-mono text-sm font-semibold text-[#eaf2ec] mt-1">{health?.websocket?.connectedClients ?? 0}</div>
+              <div className="text-[10px] font-mono text-[#708D79]">WEBSOCKET CLIENTS</div>
+              <div className="font-mono text-sm font-semibold text-[#ECFDF1] tabular-nums mt-1">{health?.websocket?.connectedClients ?? 0}</div>
             </div>
             <div className="matrix-surface rounded-xl p-4">
-              <div className="text-[10px] font-mono text-[#7c9082]">PAYMENT SERVICE</div>
-              <div className="font-mono text-sm font-semibold text-[#eaf2ec] mt-1">{health?.paymentService || 'operational'}</div>
+              <div className="text-[10px] font-mono text-[#708D79]">PAYMENT SERVICE</div>
+              <div className="font-mono text-sm font-semibold text-[#ECFDF1] mt-1">{health?.paymentService || 'operational'}</div>
             </div>
           </div>
 
           <div className="matrix-surface rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#1d2d22] text-[10px] font-mono text-[#7c9082] bg-[#0b140e]">
+              <thead className="border-b border-[rgba(80,255,130,0.14)] text-[10px] font-mono text-[#708D79] bg-[#050C08]/80">
                 <tr>
                   <th className="py-3 px-4">TIMESTAMP</th>
                   <th className="py-3 px-4">ACTOR</th>
@@ -876,14 +876,14 @@ export function AdminConsoleView({
                   <th className="py-3 px-4">TARGET</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#18261d]">
+              <tbody className="divide-y divide-[rgba(80,255,130,0.08)]">
                 {(overview.auditLogs || []).map((log: any) => (
-                  <tr key={log.id} className="hover:bg-[#121f16]">
-                    <td className="py-2.5 px-4 font-mono text-[#7c9082]">{new Date(log.timestamp).toLocaleString()}</td>
-                    <td className="py-2.5 px-4 text-[#dce9df]">{log.actorId} ({log.actorRole})</td>
-                    <td className="py-2.5 px-4 font-mono text-[#a9ed86]">{log.action}</td>
-                    <td className="py-2.5 px-4 text-[#8ea293]">{log.module}</td>
-                    <td className="py-2.5 px-4 font-mono text-[#9ab09f]">{log.targetId || '—'}</td>
+                  <tr key={log.id} className="hover:bg-[#0E1B14]/70 transition-colors">
+                    <td className="py-2.5 px-4 font-mono text-[#708D79]">{new Date(log.timestamp).toLocaleString()}</td>
+                    <td className="py-2.5 px-4 text-[#B6D4BE]">{log.actorId} ({log.actorRole})</td>
+                    <td className="py-2.5 px-4 font-mono text-[#39FF79]">{log.action}</td>
+                    <td className="py-2.5 px-4 text-[#84A38D]">{log.module}</td>
+                    <td className="py-2.5 px-4 font-mono text-[#B6D4BE]">{log.targetId || '—'}</td>
                   </tr>
                 ))}
               </tbody>

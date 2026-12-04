@@ -101,7 +101,7 @@ export function HistoryView({
       </div>
 
       {/* History List or NO HISTORY */}
-      <section className="rounded-3xl border border-[rgba(80,255,130,0.16)] bg-[#0B1510] p-5 sm:p-6 space-y-4">
+      <section className="matrix-surface rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-white">All Trades Taken</h2>
           <span className="text-xs font-mono text-[#A6B3AA] tabular-nums">
@@ -110,7 +110,7 @@ export function HistoryView({
         </div>
 
         {sortedTrades.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[rgba(80,255,130,0.22)] bg-[#07110B] px-6 py-14 text-center space-y-3">
+          <div className="rounded-2xl border border-dashed border-[rgba(80,255,130,0.22)] bg-[#050C08] matrix-micro-grid px-6 py-14 text-center space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-[#174D2C]/45 border border-[rgba(57,255,121,0.28)] flex items-center justify-center mx-auto text-[#39FF79]">
               <History size={20} />
             </div>
@@ -171,7 +171,7 @@ export function HistoryView({
                   const isBuy = (t.action || 'BUY').toUpperCase() === 'BUY';
                   const isYes = (t.side || '').toUpperCase() === 'YES';
                   return (
-                    <tr key={t.id} className="hover:bg-[#07110B]/70 transition-colors">
+                    <tr key={t.id} className="hover:bg-[#0E1B14]/70 transition-colors">
                       <td className="py-3 pr-3 font-mono text-[11px] text-[#A6B3AA] whitespace-nowrap">
                         {new Date(t.timestamp).toLocaleString()}
                       </td>

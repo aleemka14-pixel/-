@@ -84,8 +84,12 @@ export function PlatformStatsAndAdvantages({ stats }: PlatformStatsAndAdvantages
   return (
     <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 pb-14">
       {/* PLATFORM STATISTICS BAR */}
-      <div className="rounded-3xl border border-[rgba(80,255,130,0.16)] bg-[#07110B]/90 backdrop-blur-md p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[rgba(80,255,130,0.1)]">
+      <div className="relative overflow-hidden rounded-3xl matrix-surface-elevated matrix-micro-grid p-5 sm:p-6">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-10 h-px bg-gradient-to-r from-transparent via-[#39FF79]/45 to-transparent"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[rgba(80,255,130,0.12)]">
           <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#39FF79]">
             LIVE EXCHANGE TELEMETRY
           </div>
@@ -136,9 +140,9 @@ export function PlatformStatsAndAdvantages({ stats }: PlatformStatsAndAdvantages
           return (
             <div
               key={adv.title}
-              className="group rounded-2xl border border-[rgba(80,255,130,0.14)] bg-[#0B1510] hover:border-[rgba(57,255,121,0.42)] p-4 transition-colors"
+              className="group rounded-2xl matrix-surface matrix-card-interactive p-4"
             >
-              <div className="w-9 h-9 rounded-xl bg-[#174D2C]/50 border border-[rgba(57,255,121,0.28)] flex items-center justify-center text-[#39FF79] mb-3 group-hover:shadow-[0_0_20px_-4px_rgba(57,255,121,0.5)] transition-shadow">
+              <div className="w-9 h-9 rounded-xl bg-[#174D2C]/55 border border-[rgba(57,255,121,0.3)] flex items-center justify-center text-[#39FF79] mb-3 group-hover:shadow-[0_0_20px_-4px_rgba(57,255,121,0.5)] transition-shadow">
                 <Icon size={17} />
               </div>
               <div className="font-display font-semibold text-sm text-white">{adv.title}</div>

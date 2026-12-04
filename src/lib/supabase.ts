@@ -1,11 +1,12 @@
+import { createClient, type AuthChangeEvent, type Session, type SupabaseClient } from '@supabase/supabase-js';
+
 /**
- * Lightweight, typed Supabase GoTrue + PostgREST client for MATRIX.
- * Reads configuration exclusively from Vite public env variables:
- *   VITE_SUPABASE_URL
- *   VITE_SUPABASE_ANON_KEY
+ * Centralized Supabase Client for MATRIX (React + Vite).
+ * Reads configuration exclusively from public Vite env variables:
+ *   - VITE_SUPABASE_URL
+ *   - VITE_SUPABASE_PUBLISHABLE_KEY (falls back to VITE_SUPABASE_ANON_KEY)
  *
- * When unconfigured, isSupabaseConfigured() returns false and callers
- * operate against the authoritative MATRIX Express API in Demo Mode.
+ * Secret / service_role keys are NEVER used or exposed in frontend code.
  */
 
 export interface SupabaseSession {
@@ -16,16 +17,65 @@ export interface SupabaseSession {
     id: string;
     email?: string;
     user_metadata?: Record<string, any>;
+    app_metadata?: Record<string, any>;
   };
 }
 
+export interface SupabaseUserProfile {
+  id: string;
+  email: string;
+  display_name: string;
+  avatar_url?: string;
+  auth_provider?: string;
+  role: string;
+  status: string;
+  kyc_status: string;
+  country_code: string;
+  demo_balance: number;
+  prod_balance: number;
+  realized_pnl: number;
+  total_volume: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+const SUPABASE_PUBLISHABLE_KEY = (
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  ''
+).trim();
 
 let memorySupabaseSession: SupabaseSession | null = null;
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && /^https?:\/\//i.test(SUPABASE_URL));
+  return Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && /^https?:\/\//i.test(SUPABASE_URL));
+}
+
+export const supabase: SupabaseClient | null = isSupabaseConfigured()
+  ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
+      },
+    })
+  : null;
+
+function mapSession(session: Session | null): SupabaseSession | null {
+  if (!session || !session.access_token || !session.user) return null;
+  return {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    expires_at: session.expires_at,
+    user: {
+      id: session.user.id,
+      email: session.user.email,
+      user_metadata: session.user.user_metadata || {},
+      app_metadata: session.user.app_metadata || {},
+    },
+  };
 }
 
 export function getSupabaseSession(): SupabaseSession | null {
@@ -36,85 +86,181 @@ export function setSupabaseSession(session: SupabaseSession | null): void {
   memorySupabaseSession = session;
 }
 
-function buildHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  const headers: Record<string, string> = {
-    apikey: SUPABASE_ANON_KEY,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-  if (memorySupabaseSession?.access_token) {
-    headers.Authorization = `Bearer ${memorySupabaseSession.access_token}`;
-  } else if (SUPABASE_ANON_KEY) {
-    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
-  }
-  return headers;
-}
-
 export const supabaseClient = {
+  client: supabase,
   isConfigured: isSupabaseConfigured,
 
-  async select<T = any>(table: string, queryParams: Record<string, string> = {}): Promise<T[]> {
-    if (!isSupabaseConfigured()) {
-      throw new Error('Supabase is not configured in environment variables.');
+  async hydrateSession(): Promise<SupabaseSession | null> {
+    if (!supabase) return null;
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      return null;
     }
-    const qs = new URLSearchParams(queryParams).toString();
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}${qs ? `?${qs}` : ''}`, {
-      method: 'GET',
-      headers: buildHeaders(),
-    });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => res.statusText);
-      throw new Error(`Supabase query failed (${res.status}): ${errText}`);
-    }
-    return (await res.json()) as T[];
+    const mapped = mapSession(data.session);
+    setSupabaseSession(mapped);
+    return mapped;
   },
 
-  async signUpWithEmail(email: string, password: string, displayName: string): Promise<SupabaseSession> {
-    if (!isSupabaseConfigured()) {
+  async getFreshAccessToken(): Promise<string | null> {
+    if (!supabase) return memorySupabaseSession?.access_token || null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (memorySupabaseSession?.access_token && (!memorySupabaseSession.expires_at || memorySupabaseSession.expires_at - nowSec > 30)) {
+      return memorySupabaseSession.access_token;
+    }
+    const { data, error } = await supabase.auth.getSession();
+    if (error) return null;
+    const mapped = mapSession(data.session);
+    setSupabaseSession(mapped);
+    return mapped?.access_token || null;
+  },
+
+  onAuthStateChange(
+    callback: (event: AuthChangeEvent, session: SupabaseSession | null) => void
+  ): () => void {
+    if (!supabase) return () => {};
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const mapped = mapSession(session);
+      setSupabaseSession(mapped);
+      callback(event, mapped);
+    });
+    return () => subscription.unsubscribe();
+  },
+
+  async select<T = any>(table: string, queryParams: Record<string, string> = {}): Promise<T[]> {
+    if (!supabase || !isSupabaseConfigured()) {
+      throw new Error('Supabase is not configured in environment variables.');
+    }
+    const selectCols = queryParams.select || '*';
+    let q = supabase.from(table).select(selectCols);
+    if (queryParams.order) {
+      const [col, dir] = queryParams.order.split('.');
+      q = q.order(col, { ascending: dir !== 'desc' });
+    }
+    if (queryParams.limit) {
+      const lim = Number(queryParams.limit);
+      if (Number.isFinite(lim) && lim > 0) q = q.limit(lim);
+    }
+    const { data, error } = await q;
+    if (error) {
+      throw new Error(`Supabase query failed: ${error.message}`);
+    }
+    return (data || []) as T[];
+  },
+
+  async ensureProfile(session: SupabaseSession): Promise<SupabaseUserProfile | null> {
+    if (!supabase || !session?.user?.id) return null;
+    const user = session.user;
+
+    const { data: existing, error: readErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (readErr) {
+      // Table may not be migrated yet in Supabase SQL Editor — fail non-fatally
+      return null;
+    }
+
+    if (existing) {
+      return existing as SupabaseUserProfile;
+    }
+
+    // Profile creation happens via the auth.users trigger; fall back to the
+    // server-authoritative ensure_own_profile() RPC for legacy accounts.
+    const { data: ensured, error: rpcErr } = await supabase.rpc('ensure_own_profile');
+    if (rpcErr) {
+      return null;
+    }
+    return (ensured as SupabaseUserProfile) || null;
+  },
+
+  async signUpWithEmail(
+    email: string,
+    password: string,
+    displayName: string
+  ): Promise<{ session: SupabaseSession | null; requiresEmailConfirmation: boolean }> {
+    if (!supabase) {
       throw new Error('Supabase environment credentials are not configured.');
     }
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
-      method: 'POST',
-      headers: buildHeaders(),
-      body: JSON.stringify({
-        email,
-        password,
-        data: { display_name: displayName },
-      }),
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+        data: {
+          display_name: displayName.trim(),
+          full_name: displayName.trim(),
+        },
+      },
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.msg || data.error_description || 'Supabase registration failed.');
+    if (error) {
+      throw new Error(error.message || 'Supabase registration failed.');
     }
-    if (data.access_token) {
-      setSupabaseSession(data);
+    const mapped = mapSession(data.session);
+    if (mapped) {
+      setSupabaseSession(mapped);
     }
-    return data as SupabaseSession;
+    return {
+      session: mapped,
+      requiresEmailConfirmation: Boolean(data.user && !data.session),
+    };
   },
 
   async signInWithEmail(email: string, password: string): Promise<SupabaseSession> {
-    if (!isSupabaseConfigured()) {
+    if (!supabase) {
       throw new Error('Supabase environment credentials are not configured.');
     }
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: buildHeaders(),
-      body: JSON.stringify({ email, password }),
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.access_token) {
-      throw new Error(data.error_description || data.msg || 'Supabase authentication failed.');
+    if (error || !data.session) {
+      throw new Error(error?.message || 'Supabase authentication failed.');
     }
-    setSupabaseSession(data);
-    return data as SupabaseSession;
+    const mapped = mapSession(data.session)!;
+    setSupabaseSession(mapped);
+    return mapped;
+  },
+
+  async signInWithGoogle(): Promise<{ url?: string }> {
+    if (!supabase) {
+      throw new Error('Supabase environment credentials are not configured.');
+    }
+    const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+    if (error) {
+      throw new Error(error.message || 'Google OAuth sign-in could not be started.');
+    }
+    return { url: data?.url };
+  },
+
+  async resetPasswordForEmail(email: string): Promise<void> {
+    if (!supabase) {
+      throw new Error('Supabase environment credentials are not configured.');
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    });
+    if (error) {
+      throw new Error(error.message || 'Unable to send password reset email.');
+    }
   },
 
   async signOut(): Promise<void> {
-    if (isSupabaseConfigured() && memorySupabaseSession?.access_token) {
-      await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
-        method: 'POST',
-        headers: buildHeaders(),
-      }).catch(() => {});
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
     }
     setSupabaseSession(null);
   },

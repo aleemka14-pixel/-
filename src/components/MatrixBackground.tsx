@@ -1,227 +1,313 @@
-import React, { useEffect, useRef, memo } from 'react';
+import React, { memo, useEffect, useRef } from 'react';
 
+interface MatrixStream {
+  x: number;
+  y: number;
+  speed: number;
+  length: number;
+  chars: string[];
+  opacity: number;
+  highlightIdx: number;
+  tickCounter: number;
+}
+
+interface AmbientParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+  phase: number;
+}
+
+const BINARY_MATRIX_BG_URL =
+  '/assets/aistudio/matrix-style-binary-code-digital-background-with-falling-numbers_1017-25336_b8e12937.jpg';
+
+/**
+ * MatrixBackground (Matrix 3.0 Atmospheric Backdrop)
+ * Visual balance:
+ * - 75-85% deep uncluttered obsidian dark canvas (#030805)
+ * - 10-15% slow, low-density falling 0/1 columns + precision perimeter circuit traces
+ * - 5-10% soft neon-green ambient particles & edge luminance
+ * Optimized for 60 FPS scroll performance with automatic pause on hidden tabs
+ * and full respect for prefers-reduced-motion.
+ */
 export const MatrixBackground = memo(function MatrixBackground() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    let animationFrameId: number;
-    let isVisible = true;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
 
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    let reducedMotion = Boolean(motionQuery?.matches);
+    let rafId = 0;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let streams: MatrixStream[] = [];
+    let particles: AmbientParticle[] = [];
+    let lastFrameTime = 0;
+
+    const makeChar = () => (Math.random() > 0.5 ? '1' : '0');
+
+    const initScene = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      // Cap DPR at 1.5 so canvas fill remains light on high-density displays
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const isMobile = width < 768;
+      // Sparse column spacing so background stays calm and uncluttered
+      const colSpacing = isMobile ? 54 : 46;
+      const maxCols = isMobile ? 10 : 24;
+      const totalPossible = Math.max(4, Math.floor(width / colSpacing));
+      const count = Math.min(maxCols, totalPossible);
+
+      streams = Array.from({ length: count }, (_, idx) => {
+        // Prefer subtle framing along left/right and upper-mid zones rather than cluttering center text
+        const slot = (idx + 0.5) / count;
+        const x = slot * width + (Math.random() - 0.5) * 18;
+        const length = 7 + Math.floor(Math.random() * 10);
+        return {
+          x,
+          y: Math.random() * (height + 240) - 240,
+          speed: 0.38 + Math.random() * 0.55,
+          length,
+          chars: Array.from({ length }, makeChar),
+          opacity: 0.09 + Math.random() * 0.14,
+          highlightIdx: 0,
+          tickCounter: Math.floor(Math.random() * 20),
+        };
+      });
+
+      const particleCount = isMobile ? 10 : 20;
+      particles = Array.from({ length: particleCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: -0.12 - Math.random() * 0.22,
+        radius: 1.1 + Math.random() * 1.6,
+        alpha: 0.12 + Math.random() * 0.24,
+        phase: Math.random() * Math.PI * 2,
+      }));
     };
 
-    const handleVisibilityChange = () => {
-      isVisible = !document.hidden;
-      if (isVisible) {
-        lastLightning = Date.now();
-        animationFrameId = requestAnimationFrame(render);
-      } else {
-        cancelAnimationFrame(animationFrameId);
+    const drawStaticOrAnimatedFrame = (animate: boolean, timestamp: number) => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = '500 12px "DM Mono", monospace';
+      ctx.textBaseline = 'top';
+
+      const charStep = 16;
+
+      for (let i = 0; i < streams.length; i++) {
+        const s = streams[i];
+        // Center readability attenuation: soften streams near horizontal center band
+        const normCenterDist = Math.abs(s.x / Math.max(1, width) - 0.5) * 2;
+        const zoneWeight = 0.52 + normCenterDist * 0.48;
+
+        for (let c = 0; c < s.length; c++) {
+          const cy = s.y - c * charStep;
+          if (cy < -20 || cy > height + 20) continue;
+
+          const falloff = 1 - c / s.length;
+          const isLead = c === 0;
+          const alpha = (isLead ? s.opacity * 1.55 : s.opacity * falloff) * zoneWeight;
+
+          if (alpha <= 0.015) continue;
+
+          if (isLead) {
+            ctx.fillStyle = `rgba(139, 255, 170, ${Math.min(0.32, alpha)})`;
+          } else {
+            ctx.fillStyle = `rgba(57, 255, 121, ${Math.min(0.22, alpha)})`;
+          }
+          ctx.fillText(s.chars[c], s.x, cy);
+        }
+
+        if (animate) {
+          s.y += s.speed;
+          s.tickCounter += 1;
+          if (s.tickCounter % 18 === 0) {
+            const swapIndex = Math.floor(Math.random() * s.chars.length);
+            s.chars[swapIndex] = makeChar();
+          }
+          if (s.y - s.length * charStep > height + 30) {
+            s.y = -40 - Math.random() * 160;
+            s.speed = 0.38 + Math.random() * 0.55;
+          }
+        }
+      }
+
+      // Soft neon-green ambient light particles
+      const tSec = timestamp * 0.001;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const pulse = animate ? 0.65 + 0.35 * Math.sin(tSec * 1.2 + p.phase) : 0.75;
+        const a = p.alpha * pulse;
+
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 5.5);
+        grad.addColorStop(0, `rgba(139, 255, 170, ${a})`);
+        grad.addColorStop(0.35, `rgba(57, 255, 121, ${a * 0.45})`);
+        grad.addColorStop(1, 'rgba(57, 255, 121, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (animate) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.y < -20) {
+            p.y = height + 20;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -20) p.x = width + 20;
+          if (p.x > width + 20) p.x = -20;
+        }
       }
     };
 
-    window.addEventListener('resize', handleResize, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const loop = (timestamp: number) => {
+      if (document.hidden || reducedMotion) return;
+      // Throttle draw cadence to ~32ms (~30 FPS) for ultra-low CPU & smooth 60 FPS UI
+      if (timestamp - lastFrameTime >= 32) {
+        lastFrameTime = timestamp;
+        drawStaticOrAnimatedFrame(true, timestamp);
+      }
+      rafId = requestAnimationFrame(loop);
+    };
 
-    // Lightning bolt generators
-    interface Bolt {
-      path: { x: number; y: number }[];
-      color: string;
-      life: number;
-      maxLife: number;
-      width: number;
+    const handleVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+      } else if (!reducedMotion) {
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      cancelAnimationFrame(rafId);
+      if (reducedMotion) {
+        drawStaticOrAnimatedFrame(false, 0);
+      } else if (!document.hidden) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+
+    initScene();
+    if (reducedMotion) {
+      drawStaticOrAnimatedFrame(false, 0);
+    } else if (!document.hidden) {
+      rafId = requestAnimationFrame(loop);
     }
 
-    let bolts: Bolt[] = [];
-
-    const createLightning = () => {
-      const startX = Math.random() * width;
-      const startY = Math.random() * height * 0.3;
-      const points: { x: number; y: number }[] = [{ x: startX, y: startY }];
-
-      let currX = startX;
-      let currY = startY;
-      const segments = 6 + Math.floor(Math.random() * 6);
-
-      for (let i = 0; i < segments; i++) {
-        currX += (Math.random() - 0.5) * 40;
-        currY += Math.random() * 35 + 10;
-        points.push({ x: currX, y: currY });
-      }
-
-      const colors = ['#ff2a00', '#ff0055', '#ff9900', '#00d5ff'];
-      const color = colors[Math.floor(Math.random() * colors.length)];
-
-      bolts.push({
-        path: points,
-        color,
-        life: 0,
-        maxLife: 10 + Math.random() * 10,
-        width: 1.5,
-      });
-    };
-
-    // Floating Particles (Sparks)
-    const sparks = Array.from({ length: 25 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 1.2,
-      vy: -0.3 - Math.random() * 1.2,
-      size: 1 + Math.random() * 2.5,
-      color: Math.random() > 0.4 ? '#ffcc00' : Math.random() > 0.5 ? '#ff0055' : '#00d5ff',
-    }));
-
-    let lastLightning = Date.now();
-
-    const render = (time: number) => {
-      if (!isVisible) return;
-      ctx.clearRect(0, 0, width, height);
-
-      // Randomly spawn lightning bolts
-      if (Date.now() - lastLightning > 2000 + Math.random() * 3000) {
-        createLightning();
-        lastLightning = Date.now();
-      }
-
-      // Draw bolts
-      for (let i = bolts.length - 1; i >= 0; i--) {
-        const bolt = bolts[i];
-        bolt.life++;
-
-        const alpha = 1 - bolt.life / bolt.maxLife;
-        if (alpha <= 0) {
-          bolts.splice(i, 1);
-          continue;
-        }
-
-        ctx.beginPath();
-        ctx.strokeStyle = bolt.color;
-        ctx.lineWidth = bolt.width;
-        ctx.globalAlpha = alpha;
-
-        for (let j = 0; j < bolt.path.length; j++) {
-          const p = bolt.path[j];
-          if (j === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        }
-        ctx.stroke();
-      }
-
-      // Draw floating sparks smoothly
-      const nowTime = time * 0.002;
-      sparks.forEach((s) => {
-        s.x += s.vx;
-        s.y += s.vy;
-        if (s.y < 0) {
-          s.y = height;
-          s.x = Math.random() * width;
-        }
-
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-        ctx.fillStyle = s.color;
-        ctx.globalAlpha = 0.3 + 0.5 * Math.sin(nowTime + s.x);
-        ctx.fill();
-      });
-
-      ctx.globalAlpha = 1;
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    animationFrameId = requestAnimationFrame(render);
+    window.addEventListener('resize', initScene, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+    motionQuery?.addEventListener?.('change', handleMotionChange);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      cancelAnimationFrame(animationFrameId);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', initScene);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      motionQuery?.removeEventListener?.('change', handleMotionChange);
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none content-contain gpu-layer">
-      {/* Deep Background Base Radial Glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[350px] bg-gradient-radial from-red-600/10 via-amber-600/5 to-transparent blur-3xl pointer-events-none gpu-layer" />
-      <div className="absolute top-1/3 left-0 w-[350px] h-[350px] bg-gradient-radial from-blue-600/10 via-cyan-500/5 to-transparent blur-3xl pointer-events-none gpu-layer" />
-      <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-gradient-radial from-red-600/15 via-amber-500/5 to-transparent blur-3xl pointer-events-none gpu-layer" />
+    <div
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      aria-hidden="true"
+    >
+      {/* Layer 1: Calm obsidian radial depth */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 45% at 50% 0%, rgba(23, 77, 44, 0.14) 0%, rgba(3, 8, 5, 0) 65%), #030805',
+        }}
+      />
 
-      {/* Lightning & Particle Canvas */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none gpu-layer" />
+      {/* Layer 2: Faint, radially masked emerald binary ambient texture along viewport periphery */}
+      <div
+        className="absolute inset-0 opacity-[0.065]"
+        style={{
+          backgroundImage: `url(${BINARY_MATRIX_BG_URL})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          maskImage:
+            'radial-gradient(ellipse 75% 65% at 50% 42%, transparent 25%, rgba(0, 0, 0, 0.55) 75%, rgba(0, 0, 0, 0.95) 100%)',
+          WebkitMaskImage:
+            'radial-gradient(ellipse 75% 65% at 50% 42%, transparent 25%, rgba(0, 0, 0, 0.55) 75%, rgba(0, 0, 0, 0.95) 100%)',
+        }}
+      />
 
-      {/* 1. TOP-LEFT ROTATING CASINO ROULETTE WHEEL */}
-      <div className="absolute -top-16 -left-20 w-80 h-80 sm:w-96 sm:h-96 opacity-25 pointer-events-none animate-[spin_50s_linear_infinite]">
-        <div className="w-full h-full rounded-full border-[6px] border-amber-500/60 relative bg-black/90 overflow-hidden flex items-center justify-center p-2">
-          {/* Outer Wheel Rim Pockets */}
-          <div className="w-full h-full rounded-full border-2 border-red-600 flex items-center justify-center relative bg-gradient-conic from-red-700 via-zinc-900 to-red-700">
-            <div className="absolute inset-0 rounded-full border border-amber-400/40" />
-            <div className="w-64 h-64 sm:w-76 sm:h-76 rounded-full border-2 border-amber-400/60 flex items-center justify-center bg-gradient-to-tr from-black via-red-950 to-zinc-950">
-              <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-full border-2 border-amber-300 bg-red-950 flex items-center justify-center font-black text-amber-300 text-4xl">
-                ₹
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Layer 3: Precision SVG circuit-board trace geometry tucked quietly into outer viewport corners */}
+      <svg
+        className="hidden lg:block absolute top-16 right-0 w-[420px] h-[340px] opacity-[0.11] text-[#39FF79]"
+        viewBox="0 0 420 340"
+        fill="none"
+      >
+        <path
+          d="M420 36H320L288 68H206L182 92H112"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeOpacity="0.6"
+        />
+        <path
+          d="M420 96H348L318 126H246"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeOpacity="0.45"
+        />
+        <path
+          d="M372 0V82L340 114V198L304 234"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeOpacity="0.38"
+        />
+        <circle cx="112" cy="92" r="2.5" fill="currentColor" fillOpacity="0.7" />
+        <circle cx="246" cy="126" r="2.5" fill="currentColor" fillOpacity="0.6" />
+        <circle cx="304" cy="234" r="2.5" fill="currentColor" fillOpacity="0.5" />
+      </svg>
 
-      {/* 2. MID-RIGHT ROTATING CASINO ROULETTE WHEEL */}
-      <div className="absolute top-1/2 -right-28 -translate-y-1/2 w-88 h-88 sm:w-104 sm:h-104 opacity-20 pointer-events-none animate-[spin_60s_linear_infinite_reverse]">
-        <div className="w-full h-full rounded-full border-[8px] border-red-600/70 relative bg-black/90 overflow-hidden flex items-center justify-center p-3">
-          <div className="w-full h-full rounded-full border-2 border-amber-400 flex items-center justify-center relative bg-gradient-conic from-zinc-950 via-red-800 to-zinc-950">
-            <div className="w-68 h-68 sm:w-80 sm:h-80 rounded-full border-2 border-amber-500/60 flex items-center justify-center bg-gradient-to-tr from-black via-amber-950 to-black">
-              <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full border-2 border-amber-300 bg-black flex items-center justify-center font-black text-amber-300 text-5xl">
-                ₮
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <svg
+        className="hidden lg:block absolute bottom-12 left-0 w-[380px] h-[280px] opacity-[0.09] text-[#39FF79]"
+        viewBox="0 0 380 280"
+        fill="none"
+      >
+        <path
+          d="M0 240H96L128 208H212L240 180H306"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeOpacity="0.6"
+        />
+        <path
+          d="M0 176H74L104 146H172"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeOpacity="0.4"
+        />
+        <circle cx="306" cy="180" r="2.5" fill="currentColor" fillOpacity="0.7" />
+        <circle cx="172" cy="146" r="2.5" fill="currentColor" fillOpacity="0.55" />
+      </svg>
 
-      {/* 3. FLOATING CASINO POKER CHIPS & GOLD COINS */}
-      <div className="absolute top-24 left-8 sm:left-16 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-red-500 via-red-700 to-red-950 p-1.5 opacity-80 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border-2 border-dashed border-white/80 bg-black/90 flex items-center justify-center text-amber-300 font-black text-lg sm:text-xl">
-          ₹
-        </div>
-      </div>
-
-      <div className="absolute top-28 right-8 sm:right-20 w-18 h-18 sm:w-22 sm:h-22 rounded-full bg-gradient-to-br from-yellow-300 via-amber-500 to-red-600 p-1.5 opacity-80 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border-2 border-dashed border-yellow-100 bg-gradient-to-tr from-amber-950 to-black flex items-center justify-center text-amber-300 font-black text-xl sm:text-2xl">
-          ₮
-        </div>
-      </div>
-
-      <div className="absolute top-1/2 left-4 sm:left-12 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-950 p-1.5 opacity-75 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border-2 border-dashed border-emerald-200 bg-black/90 flex items-center justify-center text-emerald-300 font-black text-lg sm:text-xl">
-          ₹
-        </div>
-      </div>
-
-      <div className="absolute bottom-1/3 right-6 sm:right-16 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-cyan-400 via-blue-600 to-indigo-950 p-1.5 opacity-75 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border-2 border-dashed border-cyan-100 bg-black/90 flex items-center justify-center text-cyan-300 font-black text-lg sm:text-xl">
-          $
-        </div>
-      </div>
-
-      <div className="absolute bottom-24 left-10 sm:left-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-yellow-600 p-1 opacity-70 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border border-yellow-100 bg-amber-950/90 flex items-center justify-center text-yellow-300 font-black text-base">
-          ₹
-        </div>
-      </div>
-
-      <div className="absolute top-12 left-1/2 -translate-x-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-amber-300 via-yellow-500 to-red-600 p-0.5 opacity-70 flex items-center justify-center">
-        <div className="w-full h-full rounded-full border border-amber-200 bg-black/90 flex items-center justify-center text-amber-300 font-black text-xs sm:text-sm">
-          ₮
-        </div>
-      </div>
+      {/* Layer 4: Slow binary 0/1 digital rain + soft ambient neon particles */}
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
     </div>
   );
 });

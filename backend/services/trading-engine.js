@@ -123,16 +123,57 @@ export const tradingEngine = {
       throw new Error('Shares must be a positive integer between 1 and 100,000.');
     }
 
-    if (idempotencyKey) {
-      const existing = Array.from(matrixStore.orders.values()).find(
-        (o) => o.userId === userId && o.idempotencyKey === idempotencyKey
-      );
-      if (existing) {
-        return { duplicate: true, order: existing, trades: [], position: this.getUserPosition(userId, marketId, outcomeId, normalizedMode) };
-      }
-    }
+    const normalizedOutcomeKey = String(outcomeId || 'yes').trim().toLowerCase();
+    const requestHash = crypto
+      .createHash('sha256')
+      .update(
+        [
+          String(userId || ''),
+          String(marketId || ''),
+          normalizedOutcomeKey,
+          normalizedAction,
+          normalizedType,
+          String(numShares),
+          normalizedType === 'LIMIT' ? String(Number(limitPrice)) : 'MARKET',
+          normalizedMode,
+        ].join('|')
+      )
+      .digest('hex');
 
-    return storeMutex.runExclusive(`market:${marketId}`, async () => {
+    const runOrder = () =>
+      storeMutex.runExclusive(`market:${marketId}`, async () => {
+        if (idempotencyKey) {
+          const existing = Array.from(matrixStore.orders.values()).find(
+            (o) => o.userId === userId && o.idempotencyKey === idempotencyKey
+          );
+          if (existing) {
+            const existingOutcomeKey = String(existing.outcomeId || '').trim().toLowerCase();
+            const isConflict =
+              (existing.requestHash && existing.requestHash !== requestHash) ||
+              existing.marketId !== marketId ||
+              existingOutcomeKey !== normalizedOutcomeKey ||
+              existing.action !== normalizedAction ||
+              existing.orderType !== normalizedType ||
+              existing.shares !== numShares ||
+              existing.mode !== normalizedMode ||
+              (normalizedType === 'LIMIT' && existing.limitPrice !== Number(limitPrice));
+
+            if (isConflict) {
+              const err = new Error(
+                `Idempotency key conflict (${idempotencyKey}): original order parameters do not match replayed request.`
+              );
+              err.statusCode = 409;
+              err.code = 'IDEMPOTENCY_CONFLICT';
+              throw err;
+            }
+            return {
+              duplicate: true,
+              order: existing,
+              trades: [],
+              position: this.getUserPosition(userId, existing.marketId, existing.outcomeId, normalizedMode),
+            };
+          }
+        }
       const market = matrixStore.markets.get(marketId);
       if (!market) throw new Error(`Market '${marketId}' not found.`);
       if (market.status !== 'Open') {
@@ -233,6 +274,7 @@ export const tradingEngine = {
         reservedAmountRemaining: 0,
         status: 'open', // open | partial | filled | cancelled
         idempotencyKey: idempotencyKey || null,
+        requestHash,
         createdAt: now,
         updatedAt: now,
       };
@@ -277,6 +319,9 @@ export const tradingEngine = {
           return a.createdAt - b.createdAt;
         });
 
+      let cumTakerNotional = 0;
+      let cumTakerFee = 0;
+
       for (const counterOrder of matchingCandidates) {
         if (remainingShares <= 0) break;
         const counterAvail = counterOrder.shares - counterOrder.filledShares;
@@ -285,7 +330,10 @@ export const tradingEngine = {
         const fillQty = Math.min(remainingShares, counterAvail);
         const execPrice = counterOrder.limitPrice;
         const principal = round4((fillQty * execPrice) / 100);
-        const takerFee = round4(principal * takerFeeRate);
+        const targetTakerFee = round4((cumTakerNotional + principal) * takerFeeRate);
+        const takerFee = Math.max(0, round4(targetTakerFee - cumTakerFee));
+        cumTakerNotional = round4(cumTakerNotional + principal);
+        cumTakerFee = round4(cumTakerFee + takerFee);
         const makerFee = round4(principal * makerFeeRate);
 
         const trade = await this.settleMatch({
@@ -316,7 +364,10 @@ export const tradingEngine = {
       if (remainingShares > 0 && (normalizedType === 'MARKET' || isMarketableLimit)) {
         const poolExecPrice = currentPriceCents;
         const principal = round4((remainingShares * poolExecPrice) / 100);
-        const fee = round4(principal * takerFeeRate);
+        const targetTakerFee = round4((cumTakerNotional + principal) * takerFeeRate);
+        const fee = Math.max(0, round4(targetTakerFee - cumTakerFee));
+        cumTakerNotional = round4(cumTakerNotional + principal);
+        cumTakerFee = round4(cumTakerFee + fee);
 
         const poolTrade = await this.settleAgainstLiquidityPool({
           market,
@@ -424,6 +475,11 @@ export const tradingEngine = {
         wallet: getOrCreateWallet(userId, normalizedMode),
       };
     });
+
+    if (idempotencyKey) {
+      return storeMutex.runExclusive(`idem:${userId}:${idempotencyKey}`, runOrder);
+    }
+    return runOrder();
   },
 
   async settleMatch({ market, outcomeId, sideLabel, mode, buyerOrder, sellerOrder, takerOrderId, fillQty, execPrice, buyerFee, sellerFee }) {

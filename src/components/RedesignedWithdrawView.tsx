@@ -574,58 +574,57 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
   }, [withdrawalsHistory, historySearch, historyFilterStatus, historyFilterCategory]);
 
   return (
-    <div className="w-full max-w-full bg-black text-zinc-100 p-1.5 sm:p-3 md:p-4 font-sans selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden box-border">
+    <div className="w-full max-w-full bg-[#030805] text-[#ECFDF1] p-1.5 sm:p-3 md:p-4 font-sans selection:bg-[#39FF79]/30 selection:text-[#8BFFAA] overflow-x-hidden box-border">
       <div className="max-w-3xl mx-auto space-y-3 sm:space-y-4 w-full min-w-0 box-border overflow-hidden">
         
         {/* TOP BAR & BALANCE DISPLAY */}
-        <div className="relative overflow-hidden bg-gradient-to-r from-zinc-950 via-zinc-900 to-black border border-amber-500/30 rounded-2xl p-2.5 sm:p-3.5 shadow-2xl backdrop-blur-2xl min-w-0 w-full box-border">
-          {/* Background Glows */}
-          <div className="absolute -top-12 -right-12 w-48 h-48 bg-gradient-to-br from-red-600/15 via-amber-500/10 to-transparent blur-3xl rounded-full pointer-events-none" />
-          <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-gradient-to-tr from-amber-500/10 via-red-600/10 to-transparent blur-3xl rounded-full pointer-events-none" />
+        <div className="matrix-surface-elevated matrix-micro-grid relative overflow-hidden rounded-2xl p-2.5 sm:p-3.5 shadow-2xl min-w-0 w-full box-border">
+          <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/50 to-transparent pointer-events-none" />
+          <div className="absolute -top-12 -right-12 w-48 h-48 bg-[#39FF79]/[0.06] blur-3xl rounded-full pointer-events-none" />
 
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 min-w-0 w-full">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => { playSound('CLICK'); onBack(); }}
-                className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-amber-400 transition-all border border-zinc-800 hover:border-amber-500/40 shadow-inner group shrink-0 cursor-pointer"
+                className="matrix-btn-secondary p-2 rounded-xl transition-all group shrink-0 cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4 sm:w-4.5 sm:h-4.5 group-hover:-translate-x-0.5 transition-transform" />
+                <ArrowLeft className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#39FF79] group-hover:-translate-x-0.5 transition-transform" />
               </button>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h1 className="text-base sm:text-xl font-black bg-gradient-to-r from-amber-200 via-amber-400 via-red-300 to-amber-100 bg-clip-text text-transparent tracking-tight truncate">
+                  <h1 className="text-base sm:text-xl font-black text-[#ECFDF1] tracking-tight truncate">
                     Withdrawal Center
                   </h1>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-gradient-to-r from-amber-500/10 to-red-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1 shadow-sm shrink-0">
-                    <Sparkles className="w-2.5 h-2.5 text-red-400" /> Instant Payouts
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#0E1B14] text-[#8BFFAA] border border-[rgba(57,255,121,0.3)] flex items-center gap-1 shrink-0">
+                    <Sparkles className="w-2.5 h-2.5 text-[#39FF79]" /> Instant Payouts
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-xs text-zinc-400 mt-0.5 font-medium truncate">
+                <p className="text-[10px] sm:text-xs text-[#84A38D] mt-0.5 font-medium truncate">
                   Fast, secure, and encrypted multi-currency payouts
                 </p>
               </div>
             </div>
 
             {/* BALANCE DISPLAY WITH COMPACT CURRENCY SHORTCUT */}
-            <div className="flex items-center justify-between sm:justify-end gap-2 bg-zinc-950/90 px-3 py-1.5 rounded-xl border border-amber-500/30 shadow-inner shrink-0 relative min-w-0">
+            <div className="flex items-center justify-between sm:justify-end gap-2 bg-[#050C08] px-3 py-1.5 rounded-xl border border-[rgba(80,255,130,0.2)] shrink-0 relative min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Wallet className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider shrink-0">Balance</span>
+                <Wallet className="w-3.5 h-3.5 text-[#39FF79] shrink-0" />
+                <span className="text-[11px] font-bold text-[#84A38D] uppercase tracking-wider shrink-0">Balance</span>
               </div>
               
               <div className="relative inline-flex items-center gap-1 shrink-0">
-                <span className="text-xs sm:text-sm md:text-base font-black text-amber-400 font-mono tracking-tight">
+                <span className="text-xs sm:text-sm md:text-base font-black text-[#39FF79] font-mono tracking-tight tabular-nums">
                   {getCurrencySymbol(activeCurrency)} {formatCurrencyValue(currentPlayer.balance || 0, activeCurrency, rates)}
                 </span>
                 
                 <button
                   type="button"
                   onClick={() => { playSound('CLICK'); setCurrencyDropdownOpen(!currencyDropdownOpen); }}
-                  className="p-0.5 hover:bg-zinc-800/80 text-amber-400 rounded transition-colors cursor-pointer flex items-center justify-center"
+                  className="p-0.5 hover:bg-[#0E1B14] text-[#39FF79] rounded transition-colors cursor-pointer flex items-center justify-center"
                   title="Select Currency"
                 >
-                  <span className="text-[10px] text-amber-400 leading-none">▼</span>
+                  <span className="text-[10px] text-[#39FF79] leading-none">▼</span>
                 </button>
 
                 {currencyDropdownOpen && (
@@ -634,11 +633,11 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                       className="fixed inset-0 z-40" 
                       onClick={() => setCurrencyDropdownOpen(false)} 
                     />
-                    <div className="absolute right-0 top-full mt-1.5 z-50 w-36 bg-zinc-950 border border-amber-500/40 rounded-xl shadow-2xl p-1 overflow-hidden backdrop-blur-xl">
-                      <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
+                    <div className="absolute right-0 top-full mt-1.5 z-50 w-36 bg-[#07110B] border border-[rgba(57,255,121,0.3)] rounded-xl shadow-2xl p-1 overflow-hidden backdrop-blur-xl">
+                      <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#708D79] border-b border-[rgba(80,255,130,0.14)]">
                         Select Currency
                       </div>
-                      <div className="max-h-48 overflow-y-auto divide-y divide-zinc-800/40">
+                      <div className="max-h-48 overflow-y-auto divide-y divide-[rgba(80,255,130,0.08)]">
                         {[
                           { code: 'INR', symbol: '₹' },
                           { code: 'USD', symbol: '$' },
@@ -659,12 +658,12 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                             }}
                             className={`w-full flex items-center justify-between px-2 py-1 text-xs rounded-lg transition-colors text-left cursor-pointer ${
                               activeCurrency === c.code 
-                                ? 'bg-amber-500/20 text-amber-300 font-bold' 
-                                : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                                ? 'bg-[#0E1B14] text-[#39FF79] font-bold' 
+                                : 'text-[#B6D4BE] hover:bg-[#0E1B14]/70 hover:text-[#ECFDF1]'
                             }`}
                           >
-                            <span className="font-mono">{c.code} <span className="text-zinc-400 font-sans">({c.symbol})</span></span>
-                            {activeCurrency === c.code && <Check className="w-3 h-3 text-amber-400" />}
+                            <span className="font-mono">{c.code} <span className="text-[#708D79] font-sans">({c.symbol})</span></span>
+                            {activeCurrency === c.code && <Check className="w-3 h-3 text-[#39FF79]" />}
                           </button>
                         ))}
                       </div>
@@ -683,16 +682,16 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-red-200 flex items-center justify-between gap-2 shadow-lg text-xs min-w-0 w-full box-border"
+              className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 flex items-center justify-between gap-2 shadow-lg text-xs min-w-0 w-full box-border"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 <span className="font-semibold truncate">{errorMessage}</span>
               </div>
               <button 
                 type="button"
                 onClick={() => setErrorMessage(null)} 
-                className="text-red-400 hover:text-white p-1 transition-colors shrink-0"
+                className="text-rose-400 hover:text-white p-1 transition-colors shrink-0"
               >
                 <XCircle className="w-4 h-4" />
               </button>
@@ -704,16 +703,16 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 flex items-center justify-between gap-2 shadow-lg text-xs min-w-0 w-full box-border"
+              className="p-3 rounded-xl bg-[#0E1B14] border border-[rgba(57,255,121,0.38)] text-[#8BFFAA] flex items-center justify-between gap-2 shadow-lg text-xs min-w-0 w-full box-border"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#39FF79] shrink-0" />
                 <span className="font-semibold truncate">{successMessage}</span>
               </div>
               <button 
                 type="button"
                 onClick={() => setSuccessMessage(null)} 
-                className="text-amber-400 hover:text-white p-1 transition-colors shrink-0"
+                className="text-[#8BFFAA] hover:text-white p-1 transition-colors shrink-0"
               >
                 <XCircle className="w-4 h-4" />
               </button>
@@ -728,10 +727,10 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
           <div className="lg:col-span-7 space-y-3 sm:space-y-4 min-w-0 w-full box-border">
             
             {/* 1. METHOD CATEGORY CARDS */}
-            <div className="bg-zinc-950/90 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-3 sm:p-4 backdrop-blur-xl space-y-2.5 shadow-xl min-w-0 w-full box-border">
+            <div className="matrix-surface rounded-2xl p-3 sm:p-4 space-y-2.5 min-w-0 w-full box-border">
               <div className="flex items-center justify-between gap-2 min-w-0 w-full">
-                <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5 truncate">
-                  <Coins className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#8BFFAA] flex items-center gap-1.5 truncate">
+                  <Coins className="w-3.5 h-3.5 text-[#39FF79] shrink-0" />
                   Select Method
                 </span>
 
@@ -739,9 +738,9 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                 <button
                   type="button"
                   onClick={() => { playSound('CLICK'); setShowSavedMethodDrawer(true); }}
-                  className="px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[10px] sm:text-xs font-bold flex items-center gap-1 transition-all shadow-sm shrink-0 cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-[#0E1B14] hover:bg-[#174D2C] text-[#8BFFAA] border border-[rgba(57,255,121,0.3)] text-[10px] sm:text-xs font-bold flex items-center gap-1 transition-all shrink-0 cursor-pointer"
                 >
-                  <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                  <Star className="w-3 h-3 fill-[#39FF79] text-[#39FF79] shrink-0" />
                   Saved ({savedMethods.length})
                 </button>
               </div>
@@ -753,19 +752,19 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                   onClick={() => { playSound('CLICK'); setMethodCategory('crypto'); setErrorMessage(null); }}
                   className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center gap-1 transition-all relative overflow-hidden min-w-0 w-full box-border cursor-pointer ${
                     methodCategory === 'crypto'
-                      ? 'bg-gradient-to-b from-amber-500/20 via-zinc-900 to-zinc-950 border-amber-500/80 text-white shadow-lg shadow-amber-500/10'
-                      : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-[#0E1B14] border-[rgba(57,255,121,0.5)] text-[#ECFDF1] shadow-lg shadow-[#39FF79]/10'
+                      : 'bg-[#050C08] border-[rgba(80,255,130,0.14)] text-[#84A38D] hover:border-[rgba(57,255,121,0.3)] hover:text-[#ECFDF1]'
                   }`}
                 >
-                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'crypto' ? 'bg-amber-500 text-black shadow-md' : 'bg-zinc-800 text-zinc-300'}`}>
+                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'crypto' ? 'bg-[#39FF79] text-[#030805]' : 'bg-[#0E1B14] text-[#84A38D]'}`}>
                     <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   <div className="min-w-0 w-full">
                     <span className="text-xs font-extrabold block truncate">Crypto</span>
-                    <span className="text-[9px] text-zinc-400 font-medium hidden sm:block truncate">USDT</span>
+                    <span className="text-[9px] text-[#708D79] font-medium hidden sm:block truncate">USDT</span>
                   </div>
                   {methodCategory === 'crypto' && (
-                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-amber-400 to-red-500" />
+                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-[#39FF79] to-[#8BFFAA]" />
                   )}
                 </button>
 
@@ -775,19 +774,19 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                   onClick={() => { playSound('CLICK'); setMethodCategory('upi'); setErrorMessage(null); }}
                   className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center gap-1 transition-all relative overflow-hidden min-w-0 w-full box-border cursor-pointer ${
                     methodCategory === 'upi'
-                      ? 'bg-gradient-to-b from-red-500/20 via-zinc-900 to-zinc-950 border-red-500/80 text-white shadow-lg shadow-red-500/10'
-                      : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-[#0E1B14] border-[rgba(57,255,121,0.5)] text-[#ECFDF1] shadow-lg shadow-[#39FF79]/10'
+                      : 'bg-[#050C08] border-[rgba(80,255,130,0.14)] text-[#84A38D] hover:border-[rgba(57,255,121,0.3)] hover:text-[#ECFDF1]'
                   }`}
                 >
-                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'upi' ? 'bg-red-600 text-white shadow-md' : 'bg-zinc-800 text-zinc-300'}`}>
+                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'upi' ? 'bg-[#39FF79] text-[#030805]' : 'bg-[#0E1B14] text-[#84A38D]'}`}>
                     <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   <div className="min-w-0 w-full">
                     <span className="text-xs font-extrabold block truncate">UPI</span>
-                    <span className="text-[9px] text-zinc-400 font-medium hidden sm:block truncate">Instant</span>
+                    <span className="text-[9px] text-[#708D79] font-medium hidden sm:block truncate">Instant</span>
                   </div>
                   {methodCategory === 'upi' && (
-                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-red-500 to-amber-400" />
+                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-[#39FF79] to-[#8BFFAA]" />
                   )}
                 </button>
 
@@ -797,32 +796,32 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                   onClick={() => { playSound('CLICK'); setMethodCategory('bank'); setErrorMessage(null); }}
                   className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center gap-1 transition-all relative overflow-hidden min-w-0 w-full box-border cursor-pointer ${
                     methodCategory === 'bank'
-                      ? 'bg-gradient-to-b from-amber-600/20 via-zinc-900 to-zinc-950 border-amber-600/80 text-white shadow-lg shadow-amber-600/10'
-                      : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-[#0E1B14] border-[rgba(57,255,121,0.5)] text-[#ECFDF1] shadow-lg shadow-[#39FF79]/10'
+                      : 'bg-[#050C08] border-[rgba(80,255,130,0.14)] text-[#84A38D] hover:border-[rgba(57,255,121,0.3)] hover:text-[#ECFDF1]'
                   }`}
                 >
-                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'bank' ? 'bg-amber-600 text-black shadow-md' : 'bg-zinc-800 text-zinc-300'}`}>
+                  <div className={`p-1 rounded-lg shrink-0 ${methodCategory === 'bank' ? 'bg-[#39FF79] text-[#030805]' : 'bg-[#0E1B14] text-[#84A38D]'}`}>
                     <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   <div className="min-w-0 w-full">
                     <span className="text-xs font-extrabold block truncate">Bank Wire</span>
-                    <span className="text-[9px] text-zinc-400 font-medium hidden sm:block truncate">IMPS / NEFT</span>
+                    <span className="text-[9px] text-[#708D79] font-medium hidden sm:block truncate">IMPS / NEFT</span>
                   </div>
                   {methodCategory === 'bank' && (
-                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-amber-500 to-amber-300" />
+                    <motion.div layoutId="activeMethodTab" className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-[#39FF79] to-[#8BFFAA]" />
                   )}
                 </button>
               </div>
             </div>
 
             {/* 2. SPECIFIC METHOD DETAILS FORM */}
-            <div className="bg-zinc-950/90 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-3 sm:p-4 backdrop-blur-xl space-y-3 shadow-xl min-w-0 w-full box-border">
+            <div className="matrix-surface rounded-2xl p-3 sm:p-4 space-y-3 min-w-0 w-full box-border">
               
               {/* CATEGORY A: CRYPTO WITHDRAWAL */}
               {methodCategory === 'crypto' && (
                 <div className="space-y-3 min-w-0 w-full box-border">
                   <div>
-                    <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1.5 truncate">
+                    <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1.5 truncate">
                       Select Blockchain Network
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0 w-full">
@@ -833,16 +832,16 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                           onClick={() => { playSound('CLICK'); setSelectedCryptoNetworkId(net.id); }}
                           className={`p-2 rounded-xl border text-left flex items-center justify-between transition-all min-w-0 w-full box-border cursor-pointer ${
                             selectedCryptoNetworkId === net.id
-                              ? 'bg-amber-500/10 border-amber-500/80 text-white shadow-md'
-                              : 'bg-zinc-950 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'
+                              ? 'bg-[#0E1B14] border-[rgba(57,255,121,0.5)] text-[#ECFDF1]'
+                              : 'bg-[#050C08] border-[rgba(80,255,130,0.14)] text-[#84A38D] hover:border-[rgba(57,255,121,0.3)]'
                           }`}
                         >
                           <div className="min-w-0 flex-1">
-                            <span className="text-xs font-bold block text-zinc-200 truncate">{net.name}</span>
-                            <span className="text-[10px] text-zinc-400 font-mono block truncate">Fee: {net.averageFee ?? 1.0} USDT</span>
+                            <span className="text-xs font-bold block text-[#ECFDF1] truncate">{net.name}</span>
+                            <span className="text-[10px] text-[#708D79] font-mono block truncate tabular-nums">Fee: {net.averageFee ?? 1.0} USDT</span>
                           </div>
                           {selectedCryptoNetworkId === net.id && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 ml-1" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#39FF79] shrink-0 ml-1" />
                           )}
                         </button>
                       ))}
@@ -851,7 +850,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
 
                   <div>
                     <div className="flex items-center justify-between mb-1 min-w-0 w-full">
-                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block truncate">
+                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block truncate">
                         Destination Address
                       </label>
                       <button
@@ -862,7 +861,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                             if (text) setCryptoAddress(text.trim());
                           } catch (e) {}
                         }}
-                        className="text-[10px] text-amber-400 hover:text-amber-300 font-bold hover:underline shrink-0 cursor-pointer"
+                        className="text-[10px] text-[#39FF79] hover:text-[#8BFFAA] font-bold hover:underline shrink-0 cursor-pointer"
                       >
                         Paste
                       </button>
@@ -873,16 +872,16 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                         value={cryptoAddress}
                         onChange={(e) => setCryptoAddress(e.target.value)}
                         placeholder={`Enter ${selectedNetwork?.name || 'Crypto'} address`}
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/80 transition-colors box-border"
+                        className="matrix-input w-full rounded-xl px-3 py-2 text-xs font-mono box-border"
                       />
                       {cryptoAddress && (
                         <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
                           {validateCryptoAddress(cryptoAddress, selectedCryptoNetworkId) ? (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-bold flex items-center gap-1">
+                            <span className="px-1.5 py-0.5 rounded bg-[#39FF79]/15 text-[#39FF79] border border-[rgba(57,255,121,0.35)] text-[9px] font-bold flex items-center gap-1">
                               <Check className="w-2.5 h-2.5" /> Valid
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[9px] font-bold">
                               Invalid
                             </span>
                           )}
@@ -896,16 +895,16 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               {/* CATEGORY B: UPI WITHDRAWAL */}
               {methodCategory === 'upi' && (
                 <div className="space-y-3 min-w-0 w-full box-border">
-                  <div className="bg-gradient-to-r from-red-950/40 to-zinc-950 border border-red-500/30 rounded-xl p-2.5 flex items-center gap-2 min-w-0 w-full box-border">
-                    <QrCode className="w-4 h-4 text-red-400 shrink-0" />
+                  <div className="bg-[#050C08] border border-[rgba(57,255,121,0.24)] rounded-xl p-2.5 flex items-center gap-2 min-w-0 w-full box-border">
+                    <QrCode className="w-4 h-4 text-[#39FF79] shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <span className="text-xs font-bold text-red-200 block truncate">Instant UPI Payouts</span>
-                      <span className="text-[10px] text-zinc-400 block truncate">Google Pay, PhonePe, Paytm, BHIM VPAs</span>
+                      <span className="text-xs font-bold text-[#8BFFAA] block truncate">Instant UPI Payouts</span>
+                      <span className="text-[10px] text-[#708D79] block truncate">Google Pay, PhonePe, Paytm, BHIM VPAs</span>
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1 truncate">
+                    <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1 truncate">
                       UPI ID (VPA)
                     </label>
                     <input
@@ -913,7 +912,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
                       placeholder="e.g. username@okaxis or mobile@paytm"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-red-500/80 transition-colors box-border"
+                      className="matrix-input w-full rounded-xl px-3 py-2 text-xs font-mono box-border"
                     />
                   </div>
                 </div>
@@ -922,17 +921,17 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               {/* CATEGORY C: BANK ACCOUNT WITHDRAWAL */}
               {methodCategory === 'bank' && (
                 <div className="space-y-3 min-w-0 w-full box-border">
-                  <div className="bg-gradient-to-r from-amber-950/40 to-zinc-950 border border-amber-500/30 rounded-xl p-2.5 flex items-center gap-2 min-w-0 w-full box-border">
-                    <Building2 className="w-4 h-4 text-amber-400 shrink-0" />
+                  <div className="bg-[#050C08] border border-[rgba(57,255,121,0.24)] rounded-xl p-2.5 flex items-center gap-2 min-w-0 w-full box-border">
+                    <Building2 className="w-4 h-4 text-[#39FF79] shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <span className="text-xs font-bold text-amber-200 block truncate">Bank Transfer</span>
-                      <span className="text-[10px] text-zinc-400 block truncate">IMPS / NEFT directly to account</span>
+                      <span className="text-xs font-bold text-[#8BFFAA] block truncate">Bank Transfer</span>
+                      <span className="text-[10px] text-[#708D79] block truncate">IMPS / NEFT directly to account</span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 w-full">
                     <div>
-                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1 truncate">
+                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1 truncate">
                         Account Holder Name
                       </label>
                       <input
@@ -940,12 +939,12 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                         value={bankAccountHolder}
                         onChange={(e) => setBankAccountHolder(e.target.value)}
                         placeholder="Name on Passbook"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/80 box-border"
+                        className="matrix-input w-full rounded-xl px-3 py-2 text-xs box-border"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1 truncate">
+                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1 truncate">
                         IFSC Code
                       </label>
                       <input
@@ -953,21 +952,21 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                         value={bankIfsc}
                         onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
                         placeholder="e.g. SBIN0001234"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/80 uppercase box-border"
+                        className="matrix-input w-full rounded-xl px-3 py-2 text-xs font-mono uppercase box-border"
                       />
                     </div>
                   </div>
 
                   {bankName && (
-                    <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 font-bold flex items-center gap-1.5 min-w-0 w-full box-border">
-                      <Building2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <span className="shrink-0">Detected:</span> <span className="text-white truncate flex-1">{bankName}</span>
+                    <div className="p-2 rounded-lg bg-[#0E1B14] border border-[rgba(57,255,121,0.28)] text-xs text-[#8BFFAA] font-bold flex items-center gap-1.5 min-w-0 w-full box-border">
+                      <Building2 className="w-3.5 h-3.5 text-[#39FF79] shrink-0" />
+                      <span className="shrink-0">Detected:</span> <span className="text-[#ECFDF1] truncate flex-1">{bankName}</span>
                     </div>
                   )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0 w-full">
                     <div>
-                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1 truncate">
+                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1 truncate">
                         Account Number
                       </label>
                       <input
@@ -975,12 +974,12 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                         value={bankAccountNumber}
                         onChange={(e) => setBankAccountNumber(e.target.value.replace(/\D/g, ''))}
                         placeholder="Account Number"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/80 box-border"
+                        className="matrix-input w-full rounded-xl px-3 py-2 text-xs font-mono box-border"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-zinc-400 font-bold block mb-1 truncate">
+                      <label className="text-[10px] sm:text-xs uppercase tracking-wider text-[#84A38D] font-bold block mb-1 truncate">
                         Confirm Account Number
                       </label>
                       <input
@@ -988,7 +987,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                         value={confirmBankAccountNumber}
                         onChange={(e) => setConfirmBankAccountNumber(e.target.value.replace(/\D/g, ''))}
                         placeholder="Re-enter Number"
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/80 box-border"
+                        className="matrix-input w-full rounded-xl px-3 py-2 text-xs font-mono box-border"
                       />
                     </div>
                   </div>
@@ -996,11 +995,11 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                   {bankAccountNumber && confirmBankAccountNumber && (
                     <div className="text-[10px] font-bold min-w-0">
                       {bankAccountNumber === confirmBankAccountNumber ? (
-                        <span className="text-emerald-400 flex items-center gap-1">
+                        <span className="text-[#39FF79] flex items-center gap-1">
                           <Check className="w-3 h-3 shrink-0" /> Account numbers match
                         </span>
                       ) : (
-                        <span className="text-red-400">
+                        <span className="text-rose-400">
                           Account numbers do not match
                         </span>
                       )}
@@ -1010,15 +1009,15 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               )}
 
               {/* SAVE METHOD OPTION CHECKBOX */}
-              <div className="pt-2 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
+              <div className="pt-2 border-t border-[rgba(80,255,130,0.12)] flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
                 <label className="flex items-center gap-2 cursor-pointer select-none min-w-0">
                   <input
                     type="checkbox"
                     checked={saveMethodChecked}
                     onChange={(e) => setSaveMethodChecked(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded border-zinc-700 bg-zinc-950 text-amber-500 focus:ring-amber-500/40 shrink-0"
+                    className="w-3.5 h-3.5 rounded border-[rgba(80,255,130,0.28)] bg-[#050C08] text-[#39FF79] focus:ring-[#39FF79]/40 shrink-0"
                   />
-                  <span className="text-[10px] sm:text-xs text-zinc-300 font-medium truncate">
+                  <span className="text-[10px] sm:text-xs text-[#B6D4BE] font-medium truncate">
                     Save for 1-tap payouts
                   </span>
                 </label>
@@ -1029,7 +1028,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                     value={savedMethodLabel}
                     onChange={(e) => setSavedMethodLabel(e.target.value)}
                     placeholder="Custom Label (Optional)"
-                    className="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-[10px] text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-700 w-32 sm:w-40 box-border"
+                    className="matrix-input rounded-lg px-2 py-1 text-[10px] w-32 sm:w-40 box-border"
                   />
                 )}
               </div>
@@ -1040,17 +1039,18 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
 
           {/* RIGHT 5 COLS: AMOUNT & CALCULATION SUMMARY */}
           <div className="lg:col-span-5 space-y-3 sm:space-y-4 min-w-0 w-full box-border">
-            <div className="bg-zinc-950/90 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-3 sm:p-4 backdrop-blur-xl space-y-3 shadow-xl min-w-0 w-full box-border">
-              <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5 truncate">
-                <Sparkles className="w-4 h-4 text-red-500 shrink-0" />
+            <div className="matrix-surface-elevated matrix-micro-grid rounded-2xl p-3 sm:p-4 space-y-3 min-w-0 w-full box-border relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/45 to-transparent pointer-events-none" />
+              <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#8BFFAA] flex items-center gap-1.5 truncate">
+                <Sparkles className="w-4 h-4 text-[#39FF79] shrink-0" />
                 Withdrawal Amount
               </span>
 
               {/* AMOUNT INPUT FIELD */}
               <div className="w-full min-w-0">
                 <div className="flex items-center justify-between mb-1 min-w-0 w-full">
-                  <span className="text-xs text-zinc-400 font-bold truncate">Enter Amount (USDT)</span>
-                  <span className="text-[10px] text-zinc-400 font-mono shrink-0">
+                  <span className="text-xs text-[#84A38D] font-bold truncate">Enter Amount (USDT)</span>
+                  <span className="text-[10px] text-[#708D79] font-mono tabular-nums shrink-0">
                     Limits: ${minLimitUsd}-${maxLimitUsd}
                   </span>
                 </div>
@@ -1060,9 +1060,9 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                     value={amountUsd}
                     onChange={(e) => setAmountUsd(e.target.value)}
                     placeholder="0.00"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-3 pr-12 py-2 text-base sm:text-lg font-black text-amber-400 placeholder-zinc-700 focus:outline-none focus:border-amber-500/80 font-mono tracking-tight box-border"
+                    className="matrix-input w-full rounded-xl pl-3 pr-12 py-2 text-base sm:text-lg font-black text-[#39FF79] font-mono tracking-tight tabular-nums box-border"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 pointer-events-none">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#708D79] pointer-events-none">
                     USDT
                   </span>
                 </div>
@@ -1074,7 +1074,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                       key={pct}
                       type="button"
                       onClick={() => handleSetPercentageAmount(pct)}
-                      className="py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/40 text-[11px] font-bold text-zinc-300 hover:text-amber-400 transition-all cursor-pointer w-full"
+                      className="py-1 rounded-lg bg-[#050C08] hover:bg-[#0E1B14] border border-[rgba(80,255,130,0.16)] hover:border-[rgba(57,255,121,0.45)] text-[11px] font-bold text-[#B6D4BE] hover:text-[#39FF79] transition-all cursor-pointer w-full"
                     >
                       {pct === 100 ? 'MAX' : `${pct}%`}
                     </button>
@@ -1083,33 +1083,33 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               </div>
 
               {/* BREAKDOWN CARD */}
-              <div className="bg-black/90 border border-zinc-800/90 rounded-xl p-2.5 sm:p-3 space-y-2 min-w-0 w-full box-border">
-                <div className="flex items-center justify-between text-xs text-zinc-400 min-w-0">
+              <div className="bg-[#050C08] border border-[rgba(80,255,130,0.14)] rounded-xl p-2.5 sm:p-3 space-y-2 min-w-0 w-full box-border tabular-nums">
+                <div className="flex items-center justify-between text-xs text-[#84A38D] min-w-0">
                   <span className="truncate">Requested Amount</span>
-                  <span className="font-mono text-zinc-200 font-bold shrink-0">${numAmount.toFixed(2)} USDT</span>
+                  <span className="font-mono text-[#ECFDF1] font-bold shrink-0">${numAmount.toFixed(2)} USDT</span>
                 </div>
 
                 {preferredCurrency !== 'USD' && (
-                  <div className="flex items-center justify-between text-xs text-zinc-400 min-w-0">
+                  <div className="flex items-center justify-between text-xs text-[#84A38D] min-w-0">
                     <span className="truncate">Equivalent ({preferredCurrency})</span>
-                    <span className="font-mono text-zinc-300 font-bold shrink-0">
+                    <span className="font-mono text-[#B6D4BE] font-bold shrink-0">
                       {getCurrencySymbol(preferredCurrency)} {formatCurrencyValue(numAmount, preferredCurrency, rates)}
                     </span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-xs text-zinc-400 min-w-0">
+                <div className="flex items-center justify-between text-xs text-[#84A38D] min-w-0">
                   <span className="truncate">Estimated Fee</span>
-                  <span className="font-mono text-amber-400 font-bold shrink-0">
+                  <span className="font-mono text-[#8BFFAA] font-bold shrink-0">
                     {estimatedFee === 0 ? 'FREE' : `${estimatedFee.toFixed(2)} USDT`}
                   </span>
                 </div>
 
-                <div className="pt-2 border-t border-zinc-800 flex items-center justify-between min-w-0">
-                  <span className="text-xs font-bold text-zinc-300 uppercase tracking-wider truncate">
+                <div className="pt-2 border-t border-[rgba(80,255,130,0.12)] flex items-center justify-between min-w-0">
+                  <span className="text-xs font-bold text-[#B6D4BE] uppercase tracking-wider truncate">
                     Net Receive Amount
                   </span>
-                  <span className="text-sm sm:text-base font-black text-amber-400 font-mono shrink-0">
+                  <span className="text-sm sm:text-base font-black text-[#39FF79] font-mono shrink-0">
                     ${netReceiveAmount.toFixed(2)} USDT
                   </span>
                 </div>
@@ -1119,13 +1119,13 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               <button
                 type="button"
                 onClick={handleProceedToConfirmation}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 hover:from-amber-400 hover:via-red-500 hover:to-amber-400 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-red-600/20 active:scale-[0.99] border border-amber-400/30 flex items-center justify-center gap-2 cursor-pointer box-border"
+                className="matrix-btn-primary w-full py-2.5 rounded-xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer box-border"
               >
                 Request Withdrawal <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
-              <div className="flex items-center justify-center gap-1 text-[10px] text-zinc-400 font-medium text-center min-w-0">
-                <Shield className="w-3 h-3 text-amber-400 shrink-0" />
+              <div className="flex items-center justify-center gap-1 text-[10px] text-[#708D79] font-medium text-center min-w-0">
+                <Shield className="w-3 h-3 text-[#39FF79] shrink-0" />
                 <span className="truncate">Protected by 256-bit automated encryption</span>
               </div>
             </div>
@@ -1140,32 +1140,33 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+              className="fixed inset-0 z-50 bg-[#030805]/85 backdrop-blur-md flex items-center justify-center p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-zinc-950 border border-amber-500/30 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl relative"
+                className="matrix-surface-elevated rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl relative overflow-hidden"
               >
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/50 to-transparent pointer-events-none" />
+                <div className="flex items-center justify-between border-b border-[rgba(80,255,130,0.14)] pb-3">
                   <div className="flex items-center gap-2">
-                    <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
-                    <h3 className="text-lg font-extrabold text-white">Saved Withdrawal Methods</h3>
+                    <Star className="w-5 h-5 text-[#39FF79] fill-[#39FF79]" />
+                    <h3 className="text-lg font-extrabold text-[#ECFDF1]">Saved Withdrawal Methods</h3>
                   </div>
                   <button 
                     onClick={() => setShowSavedMethodDrawer(false)}
-                    className="text-zinc-400 hover:text-white p-1 rounded-lg"
+                    className="text-[#84A38D] hover:text-[#ECFDF1] p-1 rounded-lg"
                   >
                     <XCircle className="w-5 h-5" />
                   </button>
                 </div>
 
                 {savedMethods.length === 0 ? (
-                  <div className="text-center py-8 text-zinc-400 space-y-2">
-                    <Wallet className="w-10 h-10 mx-auto text-zinc-600 stroke-[1.5]" />
+                  <div className="text-center py-8 text-[#84A38D] space-y-2">
+                    <Wallet className="w-10 h-10 mx-auto text-[#55705D] stroke-[1.5]" />
                     <p className="text-sm font-semibold">No saved withdrawal methods found.</p>
-                    <p className="text-xs text-zinc-500">Save a method during your next withdrawal for quick 1-tap payouts.</p>
+                    <p className="text-xs text-[#708D79]">Save a method during your next withdrawal for quick 1-tap payouts.</p>
                   </div>
                 ) : (
                   <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -1173,30 +1174,26 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                       <div
                         key={m.id}
                         onClick={() => handleSelectSavedMethod(m)}
-                        className="p-3.5 rounded-xl bg-zinc-900/90 border border-zinc-800 hover:border-amber-500/50 cursor-pointer transition-all flex items-center justify-between gap-3 group"
+                        className="p-3.5 rounded-xl bg-[#050C08] border border-[rgba(80,255,130,0.16)] hover:border-[rgba(57,255,121,0.45)] cursor-pointer transition-all flex items-center justify-between gap-3 group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className={`p-2.5 rounded-lg shrink-0 ${
-                            m.type === 'crypto' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30' :
-                            m.type === 'upi' ? 'bg-red-500/10 text-red-400 border border-red-500/30' :
-                            'bg-amber-600/10 text-amber-500 border border-amber-600/30'
-                          }`}>
+                          <div className="p-2.5 rounded-lg shrink-0 bg-[#0E1B14] text-[#39FF79] border border-[rgba(57,255,121,0.28)]">
                             {m.type === 'crypto' && <Coins className="w-4 h-4" />}
                             {m.type === 'upi' && <QrCode className="w-4 h-4" />}
                             {m.type === 'bank' && <Building2 className="w-4 h-4" />}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors truncate">
+                              <span className="text-sm font-bold text-[#ECFDF1] group-hover:text-[#39FF79] transition-colors truncate">
                                 {m.label}
                               </span>
                               {m.isDefault && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0E1B14] text-[#8BFFAA] border border-[rgba(57,255,121,0.3)] shrink-0">
                                   Default
                                 </span>
                               )}
                             </div>
-                            <span className="text-xs font-mono text-zinc-400 block mt-0.5 truncate">
+                            <span className="text-xs font-mono text-[#708D79] block mt-0.5 truncate">
                               {m.type === 'crypto' && maskCryptoAddress(m.walletAddress || '')}
                               {m.type === 'upi' && maskUpiId(m.upiId || '')}
                               {m.type === 'bank' && `${m.bankName || 'Bank'} (${maskBankAccountNumber(m.accountNumber || '')})`}
@@ -1210,17 +1207,17 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                             onClick={(e) => handleToggleDefaultSavedMethod(m.id, e)}
                             className={`p-1.5 rounded-lg border transition-colors ${
                               m.isDefault 
-                                ? 'bg-amber-500/20 border-amber-500/40 text-amber-400' 
-                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-amber-400'
+                                ? 'bg-[#0E1B14] border-[rgba(57,255,121,0.45)] text-[#39FF79]' 
+                                : 'bg-[#050C08] border-[rgba(80,255,130,0.14)] text-[#708D79] hover:text-[#39FF79]'
                             }`}
                           >
-                            <Star className={`w-3.5 h-3.5 ${m.isDefault ? 'fill-amber-400' : ''}`} />
+                            <Star className={`w-3.5 h-3.5 ${m.isDefault ? 'fill-[#39FF79]' : ''}`} />
                           </button>
 
                           <button
                             title="Delete Saved Method"
                             onClick={(e) => handleDeleteSavedMethod(m.id, e)}
-                            className="p-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-red-400 transition-colors"
+                            className="p-1.5 rounded-lg bg-[#050C08] border border-[rgba(80,255,130,0.14)] text-[#708D79] hover:text-rose-400 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1241,50 +1238,51 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+              className="fixed inset-0 z-50 bg-[#030805]/85 backdrop-blur-md flex items-center justify-center p-4"
             >
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-zinc-950 border border-amber-500/30 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl relative"
+                className="matrix-surface-elevated rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl relative overflow-hidden"
               >
+                <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/50 to-transparent pointer-events-none" />
                 <div className="text-center space-y-1">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-3">
-                    <Shield className="w-6 h-6 text-red-500" />
+                  <div className="w-12 h-12 rounded-2xl bg-[#0E1B14] border border-[rgba(57,255,121,0.3)] text-[#39FF79] flex items-center justify-center mx-auto mb-3">
+                    <Shield className="w-6 h-6 text-[#39FF79]" />
                   </div>
-                  <h3 className="text-xl font-black text-white">Confirm Withdrawal</h3>
-                  <p className="text-xs text-zinc-400">Please review your payout details before authorizing.</p>
+                  <h3 className="text-xl font-black text-[#ECFDF1]">Confirm Withdrawal</h3>
+                  <p className="text-xs text-[#84A38D]">Please review your payout details before authorizing.</p>
                 </div>
 
-                <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 space-y-3 text-xs">
-                  <div className="flex justify-between items-center text-zinc-400">
+                <div className="bg-[#050C08] border border-[rgba(80,255,130,0.16)] rounded-xl p-4 space-y-3 text-xs tabular-nums">
+                  <div className="flex justify-between items-center text-[#84A38D]">
                     <span>Method Category</span>
-                    <span className="font-bold text-white uppercase">{methodCategory}</span>
+                    <span className="font-bold text-[#ECFDF1] uppercase">{methodCategory}</span>
                   </div>
 
-                  <div className="flex justify-between items-center text-zinc-400">
+                  <div className="flex justify-between items-center text-[#84A38D]">
                     <span>Destination</span>
-                    <span className="font-mono text-amber-300 font-semibold truncate max-w-[200px]">
+                    <span className="font-mono text-[#8BFFAA] font-semibold truncate max-w-[200px]">
                       {methodCategory === 'crypto' && maskCryptoAddress(cryptoAddress)}
                       {methodCategory === 'upi' && maskUpiId(upiId)}
                       {methodCategory === 'bank' && `${bankName || 'Bank'} (${maskBankAccountNumber(bankAccountNumber)})`}
                     </span>
                   </div>
 
-                  <div className="flex justify-between items-center text-zinc-400">
+                  <div className="flex justify-between items-center text-[#84A38D]">
                     <span>Gross Amount</span>
-                    <span className="font-mono text-white font-semibold">${numAmount.toFixed(2)} USDT</span>
+                    <span className="font-mono text-[#ECFDF1] font-semibold">${numAmount.toFixed(2)} USDT</span>
                   </div>
 
-                  <div className="flex justify-between items-center text-zinc-400">
+                  <div className="flex justify-between items-center text-[#84A38D]">
                     <span>Processing Fee</span>
-                    <span className="font-mono text-amber-400 font-semibold">${estimatedFee.toFixed(2)} USDT</span>
+                    <span className="font-mono text-[#8BFFAA] font-semibold">${estimatedFee.toFixed(2)} USDT</span>
                   </div>
 
-                  <div className="pt-2 border-t border-zinc-800 flex justify-between items-center">
-                    <span className="font-bold text-zinc-200">Net Receive Amount</span>
-                    <span className="text-base font-black text-amber-400 font-mono">${netReceiveAmount.toFixed(2)} USDT</span>
+                  <div className="pt-2 border-t border-[rgba(80,255,130,0.12)] flex justify-between items-center">
+                    <span className="font-bold text-[#B6D4BE]">Net Receive Amount</span>
+                    <span className="text-base font-black text-[#39FF79] font-mono">${netReceiveAmount.toFixed(2)} USDT</span>
                   </div>
                 </div>
 
@@ -1293,7 +1291,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowConfirmModal(false)}
-                    className="flex-1 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold text-xs uppercase transition-colors"
+                    className="matrix-btn-secondary flex-1 py-3 rounded-xl font-bold text-xs uppercase transition-colors"
                   >
                     Cancel
                   </button>
@@ -1301,11 +1299,11 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                     type="button"
                     disabled={submitting}
                     onClick={handleConfirmSubmit}
-                    className="flex-1 py-3 rounded-xl bg-gradient-to-r from-amber-500 via-red-600 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-black font-black text-xs uppercase transition-all shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer"
+                    className="matrix-btn-primary flex-1 py-3 rounded-xl font-black text-xs uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     {submitting ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin text-black" /> Processing...
+                        <RefreshCw className="w-4 h-4 animate-spin text-[#030805]" /> Processing...
                       </>
                     ) : (
                       'Authorize Payout'
@@ -1318,30 +1316,30 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
         </AnimatePresence>
 
         {/* WITHDRAWAL HISTORY SECTION */}
-        <div className="bg-zinc-950/90 border border-zinc-800 hover:border-zinc-700 rounded-2xl p-3.5 sm:p-5 backdrop-blur-xl space-y-3.5 shadow-xl overflow-hidden">
+        <div className="matrix-surface rounded-2xl p-3.5 sm:p-5 space-y-3.5 overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <Clock className="w-4.5 h-4.5 text-amber-400 shrink-0" />
-              <h2 className="text-base sm:text-lg font-black text-white">Withdrawal History</h2>
+              <Clock className="w-4.5 h-4.5 text-[#39FF79] shrink-0" />
+              <h2 className="text-base sm:text-lg font-black text-[#ECFDF1]">Withdrawal History</h2>
             </div>
 
             {/* FILTERS & SEARCH */}
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               <div className="relative flex-1 sm:flex-initial min-w-[130px]">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#708D79]" />
                 <input
                   type="text"
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                   placeholder="Search Tx ID / Address..."
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500/50 font-mono"
+                  className="matrix-input w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs font-mono"
                 />
               </div>
 
               <select
                 value={historyFilterCategory}
                 onChange={(e) => setHistoryFilterCategory(e.target.value)}
-                className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50 flex-1 sm:flex-initial"
+                className="matrix-input rounded-lg px-2 py-1.5 text-xs flex-1 sm:flex-initial"
               >
                 <option value="all">All Methods</option>
                 <option value="crypto">Crypto</option>
@@ -1352,7 +1350,7 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
               <select
                 value={historyFilterStatus}
                 onChange={(e) => setHistoryFilterStatus(e.target.value)}
-                className="bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-amber-500/50 flex-1 sm:flex-initial"
+                className="matrix-input rounded-lg px-2 py-1.5 text-xs flex-1 sm:flex-initial"
               >
                 <option value="all">All Status</option>
                 <option value="pending">Pending</option>
@@ -1366,15 +1364,15 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
 
           {/* TABLE / CARD LIST */}
           {filteredHistory.length === 0 ? (
-            <div className="text-center py-8 text-zinc-500 space-y-1.5 border border-dashed border-zinc-800 rounded-xl">
-              <Activity className="w-7 h-7 mx-auto text-zinc-600 stroke-[1.5]" />
+            <div className="text-center py-8 text-[#708D79] space-y-1.5 border border-dashed border-[rgba(80,255,130,0.16)] rounded-xl matrix-micro-grid">
+              <Activity className="w-7 h-7 mx-auto text-[#55705D] stroke-[1.5]" />
               <p className="text-xs font-semibold">No withdrawal history matching your filters.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto w-full rounded-xl border border-zinc-800/80">
+            <div className="overflow-x-auto w-full rounded-xl border border-[rgba(80,255,130,0.14)]">
               <table className="w-full text-left text-xs border-collapse min-w-[560px]">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 font-bold uppercase tracking-wider bg-zinc-900/50">
+                  <tr className="border-b border-[rgba(80,255,130,0.12)] text-[#708D79] font-bold uppercase tracking-wider bg-[#050C08]/80">
                     <th className="py-2.5 px-3">Date</th>
                     <th className="py-2.5 px-3">ID / Method</th>
                     <th className="py-2.5 px-3">Destination</th>
@@ -1383,37 +1381,37 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                     <th className="py-2.5 px-3 text-right">Explorer</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-800/60 font-medium">
+                <tbody className="divide-y divide-[rgba(80,255,130,0.08)] font-medium tabular-nums">
                   {filteredHistory.map((item, idx) => {
                     const maskedDest = formatMaskedDestination(item.details || item.walletAddress || '', item.method, item.blockchain);
                     return (
-                      <tr key={item.id || `wd-hist-${idx}`} className="hover:bg-zinc-900/60 transition-colors">
-                        <td className="py-2.5 px-3 text-zinc-400 whitespace-nowrap">
+                      <tr key={item.id || `wd-hist-${idx}`} className="hover:bg-[#0E1B14]/70 transition-colors">
+                        <td className="py-2.5 px-3 text-[#84A38D] whitespace-nowrap">
                           {new Date(item.timestamp || item.createdAt || Date.now()).toLocaleDateString()}
-                          <span className="block text-[10px] text-zinc-500 font-mono">
+                          <span className="block text-[10px] text-[#708D79] font-mono">
                             {new Date(item.timestamp || item.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </td>
 
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="font-mono text-zinc-200 font-bold block">{item.id}</span>
-                          <span className="text-[10px] text-amber-400/90 font-bold">{item.blockchain || item.method || 'Crypto'}</span>
+                          <span className="font-mono text-[#ECFDF1] font-bold block">{item.id}</span>
+                          <span className="text-[10px] text-[#8BFFAA] font-bold">{item.blockchain || item.method || 'Crypto'}</span>
                         </td>
 
-                        <td className="py-2.5 px-3 font-mono text-zinc-300">
+                        <td className="py-2.5 px-3 font-mono text-[#B6D4BE]">
                           {maskedDest}
                         </td>
 
-                        <td className="py-2.5 px-3 whitespace-nowrap font-mono font-bold text-amber-400">
+                        <td className="py-2.5 px-3 whitespace-nowrap font-mono font-bold text-[#39FF79]">
                           ${item.amount.toFixed(2)} USDT
                         </td>
 
                         <td className="py-2.5 px-3 text-center whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                            item.status === 'completed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' :
+                            item.status === 'completed' ? 'bg-[#39FF79]/10 text-[#39FF79] border-[rgba(57,255,121,0.3)]' :
                             item.status === 'processing' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' :
                             item.status === 'pending' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' :
-                            'bg-red-500/10 text-red-400 border-red-500/30'
+                            'bg-rose-500/10 text-rose-400 border-rose-500/30'
                           }`}>
                             {item.status === 'completed' && <CheckCircle2 className="w-3 h-3" />}
                             {item.status === 'processing' && <RefreshCw className="w-3 h-3 animate-spin" />}
@@ -1429,12 +1427,12 @@ export const RedesignedWithdrawView = memo(function RedesignedWithdrawView({
                               target="_blank"
                               referrerPolicy="no-referrer"
                               rel="noopener noreferrer"
-                              className="text-amber-400 hover:text-amber-300 font-bold inline-flex items-center gap-1 hover:underline"
+                              className="text-[#39FF79] hover:text-[#8BFFAA] font-bold inline-flex items-center gap-1 hover:underline"
                             >
                               Tx Hash <ExternalLink className="w-3 h-3" />
                             </a>
                           ) : (
-                            <span className="text-zinc-600">—</span>
+                            <span className="text-[#55705D]">—</span>
                           )}
                         </td>
                       </tr>

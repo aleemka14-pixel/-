@@ -104,10 +104,10 @@ export function HomepageLowerSections({
               <button
                 key={cat.name}
                 onClick={() => onSelectCategoryAndScroll(cat.name)}
-                className="group rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] hover:border-[rgba(57,255,121,0.48)] p-5 text-left transition-all cursor-pointer flex flex-col justify-between gap-4"
+                className="group rounded-2xl matrix-surface matrix-card-interactive p-5 text-left cursor-pointer flex flex-col justify-between gap-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="w-10 h-10 rounded-xl bg-[#174D2C]/50 border border-[rgba(57,255,121,0.28)] flex items-center justify-center text-[#39FF79]">
+                  <div className="w-10 h-10 rounded-xl bg-[#174D2C]/55 border border-[rgba(57,255,121,0.3)] flex items-center justify-center text-[#39FF79]">
                     <Icon size={18} />
                   </div>
                   <span className="text-[11px] font-mono text-[#A6B3AA] tabular-nums">
@@ -145,7 +145,7 @@ export function HomepageLowerSections({
           {HOW_IT_WORKS_STEPS.map((step) => (
             <div
               key={step.num}
-              className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#07110B] p-5 space-y-3"
+              className="rounded-2xl matrix-surface p-5 space-y-3"
             >
               <div className="font-mono text-2xl font-bold text-[#39FF79] tabular-nums">
                 {step.num}
@@ -163,55 +163,70 @@ export function HomepageLowerSections({
       {/* D. COMMUNITY CALL-TO-ACTION */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div
-          className="rounded-3xl border border-[rgba(57,255,121,0.28)] p-8 sm:p-12 text-center space-y-5 relative overflow-hidden"
+          className="rounded-3xl matrix-surface-elevated p-8 sm:p-12 text-center space-y-5 relative overflow-hidden"
           style={{
             background:
-              'radial-gradient(ellipse 75% 75% at 50% 0%, rgba(57,255,121,0.14) 0%, rgba(11,21,16,0.96) 68%, #07110B 100%)',
+              'radial-gradient(ellipse 75% 75% at 50% 0%, rgba(57,255,121,0.12) 0%, rgba(11,21,16,0.96) 68%, #07110B 100%)',
           }}
         >
-          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#8BFFAA]">
-            JOIN THE MATRIX NETWORK
-          </div>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Be Part of What&apos;s Next.
-          </h2>
-          <p className="text-sm sm:text-base text-[#A6B3AA] max-w-xl mx-auto">
-            Create your Matrix account to unlock real-time portfolio tracking, limit order books, watchlists, and instant sandbox margin.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {isAuthenticated ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-screen"
+            style={{
+              backgroundImage: 'url(/assets/aistudio/images_a89d6995.jpeg)',
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              maskImage:
+                'radial-gradient(ellipse 80% 70% at 50% 50%, transparent 32%, rgba(0,0,0,0.85) 100%)',
+              WebkitMaskImage:
+                'radial-gradient(ellipse 80% 70% at 50% 50%, transparent 32%, rgba(0,0,0,0.85) 100%)',
+            }}
+          />
+          <div className="relative z-10 space-y-5">
+            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#8BFFAA]">
+              JOIN THE MATRIX NETWORK
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+              Be Part of What&apos;s Next.
+            </h2>
+            <p className="text-sm sm:text-base text-[#A6B3AA] max-w-xl mx-auto">
+              Create your Matrix account to unlock real-time portfolio tracking, limit order books, watchlists, and instant sandbox margin.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {isAuthenticated ? (
+                <button
+                  onClick={() => onNavigate('markets')}
+                  className="matrix-btn-primary h-12 px-7 rounded-xl text-sm inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Open Trading Markets</span>
+                  <ArrowUpRight size={16} />
+                </button>
+              ) : (
+                <button
+                  onClick={onOpenConnectModal}
+                  className="matrix-btn-primary h-12 px-7 rounded-xl text-sm inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Create Free Account</span>
+                  <ArrowUpRight size={16} />
+                </button>
+              )}
               <button
-                onClick={() => onNavigate('markets')}
-                className="matrix-btn-primary h-12 px-7 rounded-xl text-sm inline-flex items-center gap-2 cursor-pointer"
+                onClick={() => onNavigate('leaderboard')}
+                className="matrix-btn-secondary h-12 px-6 rounded-xl text-sm cursor-pointer"
               >
-                <span>Open Trading Markets</span>
-                <ArrowUpRight size={16} />
+                View Leaderboard
               </button>
-            ) : (
-              <button
-                onClick={onOpenConnectModal}
-                className="matrix-btn-primary h-12 px-7 rounded-xl text-sm inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span>Create Free Account</span>
-                <ArrowUpRight size={16} />
-              </button>
-            )}
-            <button
-              onClick={() => onNavigate('leaderboard')}
-              className="matrix-btn-secondary h-12 px-6 rounded-xl text-sm cursor-pointer"
-            >
-              View Leaderboard
-            </button>
+            </div>
           </div>
         </div>
       </section>
 
       {/* E. FOOTER */}
-      <footer className="border-t border-[rgba(80,255,130,0.14)] bg-[#0A151C]">
+      <footer className="border-t border-[rgba(80,255,130,0.16)] bg-[#050C08]/95 backdrop-blur-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 text-xs">
           <div className="lg:col-span-2 space-y-3">
             <div className="flex items-center">
-              <MatrixLogoMark height={40} />
+              <MatrixLogoMark height={38} framed className="border border-white/[0.06]" />
             </div>
             <p className="text-[#A6B3AA] max-w-sm leading-relaxed">
               Institutional-grade event prediction exchange with real-time contract matching, double-entry ledger reconciliation, and transparent market settlement.
@@ -303,7 +318,7 @@ export function HomepageLowerSections({
           onClick={() => setLegalDoc(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-[rgba(80,255,130,0.22)] bg-[#07110B] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-lg rounded-2xl matrix-surface-elevated p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

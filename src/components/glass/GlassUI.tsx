@@ -36,13 +36,13 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   hoverEffect = true,
 }) => {
   const variantStyles = {
-    default: 'bg-[#0a0712]/80 border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.6)]',
-    neon: 'bg-[#080b18]/85 border-cyan-500/30 shadow-[0_0_25px_rgba(0,240,255,0.15)]',
+    default: 'bg-[#07110B]/85 border-[rgba(80,255,130,0.16)] shadow-[0_12px_36px_rgba(0,0,0,0.55)]',
+    neon: 'bg-[#07110B]/90 border-[rgba(57,255,121,0.32)] shadow-[0_0_28px_rgba(57,255,121,0.14)]',
     gold: 'bg-[#120f06]/85 border-amber-500/30 shadow-[0_0_25px_rgba(255,183,0,0.15)]',
-    emerald: 'bg-[#04120a]/85 border-emerald-500/30 shadow-[0_0_25px_rgba(16,185,129,0.15)]',
+    emerald: 'bg-[#07110B]/90 border-[rgba(57,255,121,0.35)] shadow-[0_0_25px_rgba(57,255,121,0.15)]',
     crimson: 'bg-[#120408]/85 border-rose-500/30 shadow-[0_0_25px_rgba(244,63,94,0.15)]',
     purple: 'bg-[#0e0719]/85 border-purple-500/30 shadow-[0_0_25px_rgba(168,85,247,0.15)]',
-    interactive: 'bg-[#0a0714]/85 border-white/15 hover:border-cyan-400/60 hover:shadow-[0_0_30px_rgba(0,240,255,0.25)] hover:-translate-y-1',
+    interactive: 'bg-[#07110B]/90 border-[rgba(80,255,130,0.18)] hover:border-[rgba(57,255,121,0.5)] hover:shadow-[0_0_28px_rgba(57,255,121,0.18)] hover:-translate-y-1',
   };
 
   return (
@@ -102,11 +102,11 @@ export const NeonButton: React.FC<NeonButtonProps> = ({
 
   const variantStyles = {
     cyan: 'bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-500 text-slate-950 font-black shadow-[0_0_20px_rgba(0,240,255,0.4)] hover:shadow-[0_0_30px_rgba(0,240,255,0.7)] hover:brightness-110 border border-cyan-300/50',
-    emerald: 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 text-slate-950 font-black shadow-[0_0_20px_rgba(16,185,129,0.4)] hover:shadow-[0_0_30px_rgba(16,185,129,0.7)] hover:brightness-110 border border-emerald-300/50',
+    emerald: 'bg-gradient-to-r from-[#39FF79] via-[#5BFF8F] to-[#39FF79] text-[#030805] font-black shadow-[0_0_20px_rgba(57,255,121,0.35)] hover:shadow-[0_0_30px_rgba(57,255,121,0.55)] hover:brightness-105 border border-[#8BFFAA]/50',
     gold: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-black shadow-[0_0_20px_rgba(255,183,0,0.4)] hover:shadow-[0_0_30px_rgba(255,183,0,0.7)] hover:brightness-110 border border-amber-200/50',
     crimson: 'bg-gradient-to-r from-rose-600 via-red-500 to-rose-600 text-white font-black shadow-[0_0_20px_rgba(244,63,94,0.4)] hover:shadow-[0_0_30px_rgba(244,63,94,0.7)] hover:brightness-110 border border-rose-300/50',
     purple: 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-600 text-white font-black shadow-[0_0_20px_rgba(168,85,247,0.4)] hover:shadow-[0_0_30px_rgba(168,85,247,0.7)] hover:brightness-110 border border-purple-300/50',
-    ghost: 'bg-white/5 hover:bg-white/10 text-white border border-white/15 backdrop-blur-md shadow-lg hover:border-white/30',
+    ghost: 'bg-[#050C08]/85 hover:bg-[#0E1B14] text-[#ECFDF1] border border-[rgba(80,255,130,0.2)] backdrop-blur-md shadow-lg hover:border-[rgba(57,255,121,0.45)]',
   };
 
   return (
@@ -185,30 +185,30 @@ export const AnimatedModal: React.FC<AnimatedModalProps> = ({
             exit={{ opacity: 0, scale: 0.9, y: 15 }}
             transition={{ type: 'spring', damping: 25, stiffness: 350 }}
             className={`
-              relative w-full ${maxWidthClasses[maxWidth]} bg-[#090612]/90 border border-white/15 
+              relative w-full ${maxWidthClasses[maxWidth]} bg-[#07110B]/95 border border-[rgba(80,255,130,0.22)] 
               backdrop-blur-2xl rounded-3xl p-6 sm:p-7 shadow-[0_15px_50px_rgba(0,0,0,0.8)] 
               z-10 overflow-hidden my-auto
             `}
           >
             {/* Top Glowing Ambient Line */}
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/60 to-transparent" />
 
             {/* Header */}
             {(title || onClose) && (
-              <div className="flex items-start justify-between pb-4 mb-4 border-b border-white/10">
+              <div className="flex items-start justify-between pb-4 mb-4 border-b border-[rgba(80,255,130,0.14)]">
                 <div>
                   {title && (
-                    <h3 className="text-xl font-display font-black text-white tracking-tight text-glow-blue flex items-center gap-2">
+                    <h3 className="text-xl font-display font-black text-[#ECFDF1] tracking-tight flex items-center gap-2">
                       {title}
                     </h3>
                   )}
                   {subtitle && (
-                    <p className="text-xs font-mono text-slate-400 mt-0.5">{subtitle}</p>
+                    <p className="text-xs font-mono text-[#84A38D] mt-0.5">{subtitle}</p>
                   )}
                 </div>
                 <button
                   onClick={onClose}
-                  className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-xl transition-all cursor-pointer"
+                  className="p-2 text-[#84A38D] hover:text-[#ECFDF1] hover:bg-[#0E1B14] rounded-xl transition-all cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -245,34 +245,34 @@ export const WalletCard: React.FC<WalletCardProps> = ({
   userName = 'Valued User',
 }) => {
   return (
-    <GlassCard variant="neon" className="relative p-6 sm:p-8 bg-gradient-to-br from-[#0a0c1b]/90 via-[#070512]/90 to-[#12081f]/90 border border-cyan-500/30">
+    <GlassCard variant="emerald" className="relative p-6 sm:p-8 bg-gradient-to-br from-[#07110B]/95 via-[#050C08]/95 to-[#0E1B14]/90 border border-[rgba(57,255,121,0.28)]">
       {/* Background Neon Ambient Orbs */}
-      <div className="absolute -top-12 -right-12 w-48 h-48 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-12 -right-12 w-48 h-48 bg-[#39FF79]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-[#39FF79]/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <span className="p-1.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+            <span className="p-1.5 rounded-lg bg-[#0E1B14] text-[#39FF79] border border-[rgba(57,255,121,0.3)]">
               <Wallet className="w-4 h-4" />
             </span>
-            <span className="text-xs font-mono font-bold uppercase tracking-widest text-cyan-400">
+            <span className="text-xs font-mono font-bold uppercase tracking-widest text-[#39FF79]">
               PORTFOLIO BALANCE
             </span>
           </div>
 
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-black text-cyan-400 font-mono">
+          <div className="flex items-baseline gap-2 tabular-nums">
+            <span className="text-2xl sm:text-3xl font-black text-[#8BFFAA] font-mono">
               {currencySymbol}
             </span>
-            <span className="text-4xl sm:text-5xl lg:text-6xl font-black font-mono tracking-tight text-white text-glow-blue">
+            <span className="text-4xl sm:text-5xl lg:text-6xl font-black font-mono tracking-tight text-[#ECFDF1]">
               {formattedBalance}
             </span>
           </div>
 
-          <p className="text-xs font-mono text-slate-400 mt-2 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Account Holder: <strong className="text-slate-200">{userName}</strong></span>
+          <p className="text-xs font-mono text-[#84A38D] mt-2 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#39FF79]" />
+            <span>Account Holder: <strong className="text-[#ECFDF1]">{userName}</strong></span>
           </p>
         </div>
 
@@ -327,12 +327,12 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
 
   const statusBadge = {
     completed: {
-      bg: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400',
+      bg: 'bg-[#39FF79]/15 border-[rgba(57,255,121,0.3)] text-[#39FF79]',
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
       label: 'COMPLETED',
     },
     pending: {
-      bg: 'bg-amber-500/15 border-amber-500/30 text-amber-400 animate-pulse',
+      bg: 'bg-amber-500/15 border-amber-500/30 text-amber-400',
       icon: <Clock className="w-3.5 h-3.5" />,
       label: 'PROCESSING',
     },
@@ -353,28 +353,28 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
   };
 
   return (
-    <GlassCard variant="default" className="hover:border-white/20 p-4 transition-all duration-300">
+    <GlassCard variant="default" className="hover:border-[rgba(57,255,121,0.3)] p-4 transition-all duration-300">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className={`
             w-10 h-10 rounded-xl border flex items-center justify-center shrink-0
-            ${isPositive ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'}
+            ${isPositive ? 'bg-[#39FF79]/10 border-[rgba(57,255,121,0.3)] text-[#39FF79]' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'}
           `}>
             {type === 'deposit' ? <ArrowUpRight className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />}
           </div>
 
           <div className="min-w-0">
-            <h4 className="text-sm font-bold text-white capitalize font-display tracking-tight truncate">
+            <h4 className="text-sm font-bold text-[#ECFDF1] capitalize font-display tracking-tight truncate">
               {type.replace('_', ' ')}
             </h4>
-            <p className="text-[11px] font-mono text-slate-400 truncate">
+            <p className="text-[11px] font-mono text-[#708D79] truncate">
               {dateStr} {referenceId ? `• ID: ${referenceId.slice(0, 10)}...` : ''}
             </p>
           </div>
         </div>
 
-        <div className="text-right shrink-0">
-          <div className={`text-base font-mono font-bold ${isPositive ? 'text-emerald-400' : 'text-slate-200'}`}>
+        <div className="text-right shrink-0 tabular-nums">
+          <div className={`text-base font-mono font-bold ${isPositive ? 'text-[#39FF79]' : 'text-[#ECFDF1]'}`}>
             {isPositive ? '+' : '-'}{formattedAmount}
           </div>
           <span className={`inline-flex items-center gap-1 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full border mt-1 ${statusBadge.bg}`}>
@@ -411,39 +411,39 @@ export const MethodCard: React.FC<MethodCardProps> = ({
 }) => {
   return (
     <GlassCard
-      variant={isSelected ? 'neon' : 'default'}
+      variant={isSelected ? 'emerald' : 'default'}
       onClick={onClick}
       className={`
         p-4 transition-all duration-300 cursor-pointer border-2
-        ${isSelected ? 'border-cyan-400 bg-cyan-950/30 shadow-[0_0_20px_rgba(0,240,255,0.2)]' : 'border-white/10 hover:border-white/30 bg-black/40'}
+        ${isSelected ? 'border-[#39FF79] bg-[#0E1B14]/70 shadow-[0_0_20px_rgba(57,255,121,0.16)]' : 'border-[rgba(80,255,130,0.16)] hover:border-[rgba(57,255,121,0.4)] bg-[#050C08]/75'}
       `}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className={`
             w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors
-            ${isSelected ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-white/5 border-white/10 text-slate-400'}
+            ${isSelected ? 'bg-[#39FF79]/15 border-[#39FF79] text-[#39FF79]' : 'bg-[#050C08] border-[rgba(80,255,130,0.16)] text-[#84A38D]'}
           `}>
             {icon || <Coins className="w-5 h-5" />}
           </div>
           <div>
-            <h4 className="text-sm font-bold text-white font-display tracking-tight flex items-center gap-2">
+            <h4 className="text-sm font-bold text-[#ECFDF1] font-display tracking-tight flex items-center gap-2">
               {title}
               {badge && (
-                <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400">
+                <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-[#0E1B14] border border-[rgba(57,255,121,0.35)] text-[#8BFFAA]">
                   {badge}
                 </span>
               )}
             </h4>
             {subtitle && (
-              <p className="text-xs font-mono text-slate-400 mt-0.5">{subtitle}</p>
+              <p className="text-xs font-mono text-[#708D79] mt-0.5">{subtitle}</p>
             )}
           </div>
         </div>
 
         <div className={`
           w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors
-          ${isSelected ? 'border-cyan-400 bg-cyan-400 text-slate-950' : 'border-slate-600 bg-transparent'}
+          ${isSelected ? 'border-[#39FF79] bg-[#39FF79] text-[#030805]' : 'border-[#25442F] bg-transparent'}
         `}>
           {isSelected && <Zap className="w-3 h-3 fill-current" />}
         </div>

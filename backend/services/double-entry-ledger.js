@@ -36,7 +36,7 @@ export function getOrCreateWallet(userId, mode = 'demo') {
       availableBalance: initialAvailable,
       lockedBalance: 0,
       pendingBalance: 0,
-      totalDeposited: m === 'demo' ? 2500.0 : 0,
+      totalDeposited: 0,
       totalWithdrawn: 0,
       totalFeesPaid: 0,
       realizedPnl: 0,
@@ -51,6 +51,86 @@ export function getOrCreateWallet(userId, mode = 'demo') {
 
 function roundMoney(val) {
   return Math.round((Number(val) + Number.EPSILON) * 10000) / 10000;
+}
+
+function computeLedgerRequestHash({
+  userId,
+  mode,
+  entryType,
+  debitAccount,
+  creditAccount,
+  amount,
+  availableDelta,
+  lockedDelta,
+  pendingDelta,
+  feeDelta,
+  pnlDelta,
+  referenceId,
+}) {
+  const payload = [
+    String(userId || ''),
+    String(mode || ''),
+    String(entryType || ''),
+    String(debitAccount || '').trim(),
+    String(creditAccount || '').trim(),
+    roundMoney(amount),
+    roundMoney(availableDelta),
+    roundMoney(lockedDelta),
+    roundMoney(pendingDelta),
+    roundMoney(feeDelta),
+    roundMoney(pnlDelta),
+    String(referenceId || ''),
+  ].join('|');
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+function buildBalancedPostings({ entryType, debitAccount, creditAccount, amount, feeDelta }) {
+  const cleanDebit = String(debitAccount || '').trim();
+  const cleanCredit = String(creditAccount || '').trim();
+  const numAmount = roundMoney(amount);
+  const fee = roundMoney(feeDelta);
+
+  if (!cleanDebit || !cleanCredit || cleanDebit === cleanCredit) {
+    throw new Error(`Invalid double-entry accounts: debit='${cleanDebit}', credit='${cleanCredit}'`);
+  }
+  if (fee < 0) {
+    throw new Error(`Invalid negative fee delta: ${fee}`);
+  }
+
+  let postings = [];
+  if (entryType === 'trade_fill' && fee > 0) {
+    const principal = roundMoney(numAmount - fee);
+    if (principal < -0.0001) {
+      throw new Error(`Fee (${fee}) cannot exceed trade_fill debit total (${numAmount}).`);
+    }
+    postings.push({ accountCode: cleanDebit, direction: 'DEBIT', amount: numAmount });
+    if (principal > 0) {
+      postings.push({ accountCode: cleanCredit, direction: 'CREDIT', amount: principal });
+    }
+    postings.push({ accountCode: 'matrix:fee_revenue', direction: 'CREDIT', amount: fee });
+  } else if (entryType === 'trade_sell_proceeds' && fee > 0) {
+    const gross = roundMoney(numAmount + fee);
+    postings.push({ accountCode: cleanDebit, direction: 'DEBIT', amount: gross });
+    if (numAmount > 0) {
+      postings.push({ accountCode: cleanCredit, direction: 'CREDIT', amount: numAmount });
+    }
+    postings.push({ accountCode: 'matrix:fee_revenue', direction: 'CREDIT', amount: fee });
+  } else {
+    postings.push({ accountCode: cleanDebit, direction: 'DEBIT', amount: numAmount });
+    postings.push({ accountCode: cleanCredit, direction: 'CREDIT', amount: numAmount });
+  }
+
+  const totalDebits = roundMoney(
+    postings.filter((p) => p.direction === 'DEBIT').reduce((s, p) => s + p.amount, 0)
+  );
+  const totalCredits = roundMoney(
+    postings.filter((p) => p.direction === 'CREDIT').reduce((s, p) => s + p.amount, 0)
+  );
+  if (Math.abs(totalDebits - totalCredits) > 0.0001 || totalDebits <= 0) {
+    throw new Error(`Double-entry journal unbalanced: debits=${totalDebits}, credits=${totalCredits}`);
+  }
+
+  return { postings, totalDebits, totalCredits };
 }
 
 /**
@@ -76,28 +156,94 @@ function recordDoubleEntry({
 }) {
   const m = normalizeMode(mode);
   const numAmount = roundMoney(amount);
-  if (!Number.isFinite(numAmount) || numAmount < 0) {
+  const availDelta = roundMoney(availableDelta);
+  const lockDelta = roundMoney(lockedDelta);
+  const pendDelta = roundMoney(pendingDelta);
+  const fDelta = roundMoney(feeDelta);
+  const pDelta = roundMoney(pnlDelta);
+
+  if (!Number.isFinite(numAmount) || numAmount <= 0) {
     throw new Error(`Invalid ledger amount: ${amount}`);
   }
 
-  if (idempotencyKey) {
-    const scopedIdem = `${m}:${userId}:${idempotencyKey}`;
-    if (matrixStore.processedIdempotencyKeys.has(scopedIdem)) {
-      const existing = matrixStore.ledgerEntries.find(
-        (e) => e.idempotencyKey === scopedIdem
+  const cleanDebit = String(debitAccount || '').trim();
+  const cleanCredit = String(creditAccount || '').trim();
+  const requestHash = computeLedgerRequestHash({
+    userId,
+    mode: m,
+    entryType,
+    debitAccount: cleanDebit,
+    creditAccount: cleanCredit,
+    amount: numAmount,
+    availableDelta: availDelta,
+    lockedDelta: lockDelta,
+    pendingDelta: pendDelta,
+    feeDelta: fDelta,
+    pnlDelta: pDelta,
+    referenceId,
+  });
+
+  const scopedIdem = idempotencyKey ? `${m}:${userId}:${idempotencyKey}` : null;
+  if (scopedIdem && matrixStore.processedIdempotencyKeys.has(scopedIdem)) {
+    const existing = matrixStore.ledgerEntries.find((e) => e.idempotencyKey === scopedIdem);
+    if (
+      !existing ||
+      existing.requestHash !== requestHash ||
+      existing.entryType !== entryType ||
+      existing.debitAccount !== cleanDebit ||
+      existing.creditAccount !== cleanCredit ||
+      roundMoney(existing.amount) !== numAmount ||
+      String(existing.referenceId || '') !== String(referenceId || '')
+    ) {
+      const err = new Error(
+        `Idempotency key conflict (${idempotencyKey}): original transaction parameters do not match replayed request.`
       );
-      return { duplicate: true, entry: existing, wallet: getOrCreateWallet(userId, m) };
+      err.statusCode = 409;
+      err.code = 'IDEMPOTENCY_CONFLICT';
+      throw err;
     }
+    return { duplicate: true, entry: existing, wallet: getOrCreateWallet(userId, m) };
+  }
+
+  const { postings, totalDebits, totalCredits } = buildBalancedPostings({
+    entryType,
+    debitAccount: cleanDebit,
+    creditAccount: cleanCredit,
+    amount: numAmount,
+    feeDelta: fDelta,
+  });
+
+  // Verify posting legs strictly reconcile to requested wallet bucket deltas
+  const acctAvail = `user:${userId}:available`;
+  const acctLocked = `user:${userId}:locked`;
+  const acctPending = `user:${userId}:pending`;
+  let postAvail = 0;
+  let postLocked = 0;
+  let postPending = 0;
+  for (const leg of postings) {
+    const signed = leg.direction === 'CREDIT' ? leg.amount : -leg.amount;
+    if (leg.accountCode === acctAvail) postAvail = roundMoney(postAvail + signed);
+    else if (leg.accountCode === acctLocked) postLocked = roundMoney(postLocked + signed);
+    else if (leg.accountCode === acctPending) postPending = roundMoney(postPending + signed);
+  }
+  if (
+    Math.abs(postAvail - availDelta) > 0.0001 ||
+    Math.abs(postLocked - lockDelta) > 0.0001 ||
+    Math.abs(postPending - pendDelta) > 0.0001
+  ) {
+    throw new Error(
+      `Accounting validation failed for ${entryType}: posting deltas (${postAvail}, ${postLocked}, ${postPending}) do not match requested deltas (${availDelta}, ${lockDelta}, ${pendDelta}).`
+    );
   }
 
   const wallet = getOrCreateWallet(userId, m);
-  const nextAvailable = roundMoney(wallet.availableBalance + availableDelta);
-  const nextLocked = roundMoney(wallet.lockedBalance + lockedDelta);
-  const nextPending = roundMoney(wallet.pendingBalance + pendingDelta);
+  const nextAvailable = roundMoney(wallet.availableBalance + availDelta);
+  const nextLocked = roundMoney(wallet.lockedBalance + lockDelta);
+  const nextPending = roundMoney(wallet.pendingBalance + pendDelta);
 
   if (nextAvailable < -0.0001) {
     throw new Error(
-      `Insufficient available balance in ${m} wallet. Available: $${wallet.availableBalance.toFixed(2)}, required: $${Math.abs(availableDelta).toFixed(2)}`
+      `Insufficient available balance in ${m} wallet. Available: $${wallet.availableBalance.toFixed(2)}, required: $${Math.abs(availDelta).toFixed(2)}`
     );
   }
   if (nextLocked < -0.0001) {
@@ -118,8 +264,8 @@ function recordDoubleEntry({
   wallet.availableBalance = Math.max(0, nextAvailable);
   wallet.lockedBalance = Math.max(0, nextLocked);
   wallet.pendingBalance = Math.max(0, nextPending);
-  wallet.totalFeesPaid = roundMoney(wallet.totalFeesPaid + feeDelta);
-  wallet.realizedPnl = roundMoney(wallet.realizedPnl + pnlDelta);
+  wallet.totalFeesPaid = roundMoney(wallet.totalFeesPaid + fDelta);
+  wallet.realizedPnl = roundMoney(wallet.realizedPnl + pDelta);
 
   if (entryType === 'deposit_confirmed') {
     wallet.totalDeposited = roundMoney(wallet.totalDeposited + numAmount);
@@ -129,7 +275,6 @@ function recordDoubleEntry({
   wallet.updatedAt = Date.now();
 
   const txId = `LDG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-  const scopedIdem = idempotencyKey ? `${m}:${userId}:${idempotencyKey}` : null;
   if (scopedIdem) {
     matrixStore.processedIdempotencyKeys.add(scopedIdem);
   }
@@ -140,16 +285,20 @@ function recordDoubleEntry({
     userId,
     mode: m,
     entryType,
-    debitAccount,
-    creditAccount,
+    debitAccount: cleanDebit,
+    creditAccount: cleanCredit,
     amount: numAmount,
+    totalDebits,
+    totalCredits,
+    postings,
+    requestHash,
     balanceBefore,
     balanceAfter: {
       available: wallet.availableBalance,
       locked: wallet.lockedBalance,
       pending: wallet.pendingBalance,
     },
-    referenceId,
+    referenceId: String(referenceId || ''),
     idempotencyKey: scopedIdem,
     description,
     metadata,
@@ -328,28 +477,55 @@ export const doubleEntryLedger = {
     const m = normalizeMode(mode);
     const wallet = getOrCreateWallet(userId, m);
     const entries = matrixStore.ledgerEntries.filter((e) => e.userId === userId && e.mode === m);
-    let computedCredits = m === 'demo' ? 2500.0 : 0;
-    let computedDebits = 0;
+    let computedAvail = m === 'demo' ? 2500.0 : 0;
+    let computedLocked = 0;
+    let computedPending = 0;
+    let unbalancedCount = 0;
+
+    const acctAvail = `user:${userId}:available`;
+    const acctLocked = `user:${userId}:locked`;
+    const acctPending = `user:${userId}:pending`;
 
     for (const e of entries) {
-      if (e.creditAccount === `user:${userId}:available`) {
-        computedCredits += e.amount;
-      }
-      if (e.debitAccount === `user:${userId}:available`) {
-        computedDebits += e.amount;
+      if (Array.isArray(e.postings) && e.postings.length > 0) {
+        const debSum = roundMoney(e.postings.filter((p) => p.direction === 'DEBIT').reduce((s, p) => s + p.amount, 0));
+        const credSum = roundMoney(e.postings.filter((p) => p.direction === 'CREDIT').reduce((s, p) => s + p.amount, 0));
+        if (Math.abs(debSum - credSum) > 0.0001) {
+          unbalancedCount += 1;
+        }
+        for (const p of e.postings) {
+          const signed = p.direction === 'CREDIT' ? p.amount : -p.amount;
+          if (p.accountCode === acctAvail) computedAvail = roundMoney(computedAvail + signed);
+          else if (p.accountCode === acctLocked) computedLocked = roundMoney(computedLocked + signed);
+          else if (p.accountCode === acctPending) computedPending = roundMoney(computedPending + signed);
+        }
+      } else {
+        if (e.creditAccount === acctAvail) computedAvail = roundMoney(computedAvail + e.amount);
+        if (e.debitAccount === acctAvail) computedAvail = roundMoney(computedAvail - e.amount);
+        if (e.creditAccount === acctLocked) computedLocked = roundMoney(computedLocked + e.amount);
+        if (e.debitAccount === acctLocked) computedLocked = roundMoney(computedLocked - e.amount);
+        if (e.creditAccount === acctPending) computedPending = roundMoney(computedPending + e.amount);
+        if (e.debitAccount === acctPending) computedPending = roundMoney(computedPending - e.amount);
       }
     }
-    const expectedAvailable = roundMoney(computedCredits - computedDebits);
-    const discrepancy = roundMoney(wallet.availableBalance - expectedAvailable);
+
+    const availDisc = roundMoney(wallet.availableBalance - computedAvail);
+    const lockedDisc = roundMoney(wallet.lockedBalance - computedLocked);
+    const pendingDisc = roundMoney(wallet.pendingBalance - computedPending);
+    const discrepancy = roundMoney(Math.abs(availDisc) + Math.abs(lockedDisc) + Math.abs(pendingDisc));
+
     return {
       userId,
       mode: m,
       actualAvailable: wallet.availableBalance,
-      expectedAvailable,
+      expectedAvailable: computedAvail,
       lockedBalance: wallet.lockedBalance,
+      expectedLocked: computedLocked,
       pendingBalance: wallet.pendingBalance,
+      expectedPending: computedPending,
+      unbalancedJournals: unbalancedCount,
       discrepancy,
-      reconciled: Math.abs(discrepancy) < 0.01,
+      reconciled: Math.abs(availDisc) < 0.01 && Math.abs(lockedDisc) < 0.01 && Math.abs(pendingDisc) < 0.01 && unbalancedCount === 0,
       entryCount: entries.length,
     };
   },

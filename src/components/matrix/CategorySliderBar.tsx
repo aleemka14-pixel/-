@@ -69,16 +69,16 @@ export function CategorySliderBar({
   };
 
   return (
-    <div className="sticky top-16 z-30 w-full bg-[#0A151C]/95 backdrop-blur-md border-b border-white/[0.06]">
+    <div className="sticky top-14 sm:top-16 z-30 w-full bg-[#050C08]/84 backdrop-blur-lg border-b border-[rgba(80,255,130,0.1)]">
       <div className="max-w-7xl mx-auto relative flex items-center">
         {/* Subtle left fade + scroll button */}
         {canScrollLeft && (
-          <div className="hidden sm:flex items-center absolute left-0 inset-y-0 z-10 pl-2 pr-6 bg-gradient-to-r from-[#0A151C] via-[#0A151C]/90 to-transparent pointer-events-none">
+          <div className="hidden sm:flex items-center absolute left-0 inset-y-0 z-10 pl-2 pr-6 bg-gradient-to-r from-[#050C08] via-[#050C08]/90 to-transparent pointer-events-none">
             <button
               type="button"
               onClick={() => scrollByAmount(-220)}
               aria-label="Scroll categories left"
-              className="pointer-events-auto w-7 h-7 rounded-full bg-[#0E1E27] border border-white/10 text-[#9FB0BA] hover:text-white hover:border-[#39FF79]/40 flex items-center justify-center transition-colors cursor-pointer shadow-md"
+              className="pointer-events-auto w-7 h-7 rounded-full bg-[#0B1510] border border-[rgba(80,255,130,0.2)] text-[#A6B3AA] hover:text-white hover:border-[#39FF79]/50 flex items-center justify-center transition-colors cursor-pointer shadow-md"
             >
               <ChevronLeft size={15} />
             </button>
@@ -91,7 +91,7 @@ export function CategorySliderBar({
           onScroll={updateScrollState}
           role="tablist"
           aria-label="Market categories"
-          className="w-full overflow-x-auto no-scrollbar scroll-smooth snap-x snap-proximity flex items-center gap-6 sm:gap-7 px-4 sm:px-6 h-11"
+          className="w-full overflow-x-auto no-scrollbar scroll-smooth snap-x snap-proximity flex items-center gap-6 sm:gap-7 px-4 sm:px-6 h-10 sm:h-11"
         >
           {SLIDER_CATEGORIES.map((item) => {
             const isActive = activeId.toLowerCase() === item.id.toLowerCase();
@@ -105,10 +105,10 @@ export function CategorySliderBar({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectSliderItem(item.id)}
-                className={`relative h-full inline-flex items-center snap-start whitespace-nowrap shrink-0 text-[14px] sm:text-[15px] tracking-[-0.01em] transition-colors duration-200 cursor-pointer focus:outline-none ${
+                className={`relative h-full inline-flex items-center snap-start whitespace-nowrap shrink-0 text-[13.5px] sm:text-[14.5px] tracking-[-0.01em] transition-colors duration-200 cursor-pointer focus:outline-none ${
                   isActive
                     ? 'text-white font-semibold'
-                    : 'text-[#8E9BA4] hover:text-[#DCE5EB] font-medium'
+                    : 'text-[#95A69B] hover:text-[#DCE5EB] font-medium'
                 }`}
               >
                 <span>{item.label}</span>
@@ -127,12 +127,12 @@ export function CategorySliderBar({
 
         {/* Subtle right fade + scroll button */}
         {canScrollRight && (
-          <div className="hidden sm:flex items-center justify-end absolute right-0 inset-y-0 z-10 pr-2 pl-6 bg-gradient-to-l from-[#0A151C] via-[#0A151C]/90 to-transparent pointer-events-none">
+          <div className="hidden sm:flex items-center justify-end absolute right-0 inset-y-0 z-10 pr-2 pl-6 bg-gradient-to-l from-[#050C08] via-[#050C08]/90 to-transparent pointer-events-none">
             <button
               type="button"
               onClick={() => scrollByAmount(220)}
               aria-label="Scroll categories right"
-              className="pointer-events-auto w-7 h-7 rounded-full bg-[#0E1E27] border border-white/10 text-[#9FB0BA] hover:text-white hover:border-[#39FF79]/40 flex items-center justify-center transition-colors cursor-pointer shadow-md"
+              className="pointer-events-auto w-7 h-7 rounded-full bg-[#0B1510] border border-[rgba(80,255,130,0.2)] text-[#A6B3AA] hover:text-white hover:border-[#39FF79]/50 flex items-center justify-center transition-colors cursor-pointer shadow-md"
             >
               <ChevronRight size={15} />
             </button>

@@ -7,6 +7,7 @@ import {
   setCachedRates,
 } from './lib/currency';
 import { matrixApi, setMatrixSessionToken } from './lib/matrix-api';
+import { isSupabaseConfigured, supabaseClient } from './lib/supabase';
 import { matrixDataService, type PlatformStats } from './services/matrix-data-service';
 import { useMatrixRealtime } from './lib/useMatrixRealtime';
 import type { AppState, Player } from './types';
@@ -43,6 +44,7 @@ import { NotificationsDrawer } from './components/matrix/NotificationsDrawer';
 import { HelpSupportView } from './components/matrix/HelpSupportView';
 import { RedesignedWalletView } from './components/RedesignedWalletView';
 import { LeaderboardView } from './components/LeaderboardView';
+import { MatrixBackground } from './components/MatrixBackground';
 
 // ============================================================================
 // EXPORTED VIP LEVEL HELPER (Preserved for AdminActiveUsersView compatibility)
@@ -304,8 +306,78 @@ export default function App() {
   }, [loadMarketsAndStats]);
 
   useEffect(() => {
-    loadAccountAndPortfolio();
-  }, [loadAccountAndPortfolio]);
+    let active = true;
+
+    const initSession = async () => {
+      if (typeof window !== 'undefined') {
+        const searchParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const oauthError =
+          searchParams.get('error_description') ||
+          searchParams.get('error') ||
+          hashParams.get('error_description') ||
+          hashParams.get('error');
+        if (oauthError) {
+          notify(oauthError.replace(/\+/g, ' '), 'error');
+        }
+      }
+
+      if (isSupabaseConfigured()) {
+        const session = await supabaseClient.hydrateSession();
+        if (active && session) {
+          await matrixDataService.syncSupabaseProfile(session);
+        }
+        if (typeof window !== 'undefined') {
+          const url = new URL(window.location.href);
+          if (
+            url.searchParams.has('code') ||
+            url.searchParams.has('error') ||
+            url.searchParams.has('error_description') ||
+            url.hash.includes('access_token=') ||
+            url.hash.includes('error=')
+          ) {
+            window.history.replaceState({}, document.title, url.pathname);
+          }
+        }
+      }
+
+      if (active) {
+        await loadAccountAndPortfolio();
+      }
+    };
+
+    initSession();
+
+    const unsubscribe = supabaseClient.onAuthStateChange(async (event, session) => {
+      if (!active) return;
+      if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        if (event === 'SIGNED_IN') {
+          setMatrixSessionToken(null);
+          setAuthModalOpen(false);
+        }
+        await matrixDataService.syncSupabaseProfile(session);
+        await loadAccountAndPortfolio();
+      } else if (event === 'SIGNED_OUT') {
+        setMatrixSessionToken(null);
+        setMatrixUser(null);
+        setCompliance(null);
+        setWallet(null);
+        setPortfolioSummary(null);
+        setPositions([]);
+        setOrders([]);
+        setTrades([]);
+        setLedger([]);
+        setReconciliation(null);
+        setWatchlistIds([]);
+        setNotifications([]);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadAccountAndPortfolio, notify]);
 
   const isAdmin = useMemo(() => {
     const email = (matrixUser?.email || '').toLowerCase();
@@ -457,9 +529,16 @@ export default function App() {
   const handleLogout = async () => {
     await matrixDataService.signOutAll();
     setMatrixUser(null);
+    setCompliance(null);
     setWallet(null);
+    setPortfolioSummary(null);
     setPositions([]);
     setOrders([]);
+    setTrades([]);
+    setLedger([]);
+    setReconciliation(null);
+    setWatchlistIds([]);
+    setNotifications([]);
     notify('Signed out securely.', 'info');
   };
 
@@ -552,41 +631,45 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#030805] text-white selection:bg-[#39FF79] selection:text-[#030805]">
-      <Navbar
-        currentPage={page}
-        onNavigate={handleNavigate}
-        unreadNotifications={unreadNotifications}
-        onOpenNotifications={() => setNotificationsOpen(true)}
-        currentUser={matrixUser}
-        wallet={wallet}
-        tradingMode={tradingMode}
-        onSwitchMode={handleSwitchMode}
-        preferredCurrency={preferredCurrency}
-        exchangeRates={exchangeRates}
-        onSelectCurrency={handleSelectCurrency}
-        isAdmin={isAdmin}
-        onOpenConnectModal={() => setAuthModalOpen(true)}
-        onLogout={handleLogout}
-      />
+    <div className="relative min-h-screen flex flex-col bg-[#030805] text-white selection:bg-[#39FF79] selection:text-[#030805]">
+      <MatrixBackground />
 
-      <CategorySliderBar
-        selectedCategory={selectedCategory}
-        sortBy={sortBy}
-        onSelectSliderItem={handleSelectSliderItem}
-      />
+      <div className="relative z-10 min-h-screen flex flex-col">
+        <Navbar
+          currentPage={page}
+          onNavigate={handleNavigate}
+          unreadNotifications={unreadNotifications}
+          onOpenNotifications={() => setNotificationsOpen(true)}
+          currentUser={matrixUser}
+          wallet={wallet}
+          tradingMode={tradingMode}
+          onSwitchMode={handleSwitchMode}
+          preferredCurrency={preferredCurrency}
+          exchangeRates={exchangeRates}
+          onSelectCurrency={handleSelectCurrency}
+          isAdmin={isAdmin}
+          onOpenConnectModal={() => setAuthModalOpen(true)}
+          onLogout={handleLogout}
+        />
 
-      {/* OPTIONAL ADMIN ANNOUNCEMENT BANNER */}
-      {announcementText && (
-        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3">
-          <div className="rounded-xl border border-[rgba(57,255,121,0.28)] bg-[#07110B] px-4 py-2.5 flex items-center gap-2.5 text-xs text-[#8BFFAA]">
-            <Megaphone size={14} className="text-[#39FF79] shrink-0" />
-            <span>{announcementText}</span>
+        <CategorySliderBar
+          selectedCategory={selectedCategory}
+          sortBy={sortBy}
+          onSelectSliderItem={handleSelectSliderItem}
+        />
+
+        {/* OPTIONAL ADMIN ANNOUNCEMENT BANNER */}
+        {announcementText && (
+          <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-3">
+            <div className="matrix-glass rounded-xl border border-[rgba(57,255,121,0.3)] px-4 py-2.5 flex items-center gap-2.5 text-xs text-[#8BFFAA]">
+              <Megaphone size={14} className="text-[#39FF79] shrink-0" />
+              <span>{announcementText}</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <main className="flex-1 pb-20">
+        <main className="flex-1 pb-24">
+          <div key={page} className="matrix-page-enter">
         {/* 1. HOMEPAGE */}
         {page === 'home' && (
           <>
@@ -858,160 +941,162 @@ export default function App() {
             <HelpSupportView />
           </div>
         )}
-      </main>
-
-      {/* BOTTOM NAVIGATION BAR: HOME -> TRADES -> HISTORY -> PROFILE */}
-      <BottomNav currentPage={page} onNavigate={handleNavigate} />
-
-      {/* GLOBAL SEARCH MODAL */}
-      {searchModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 backdrop-blur-md p-4 pt-16 sm:pt-24"
-          onClick={() => setSearchModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-xl rounded-3xl border border-[rgba(80,255,130,0.25)] bg-[#07110B] p-5 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2.5 border-b border-[rgba(80,255,130,0.14)] pb-3">
-              <Search size={18} className="text-[#39FF79] shrink-0" />
-              <input
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search prediction markets by event, crypto, rates..."
-                className="flex-1 bg-transparent text-sm text-white placeholder-[#A6B3AA]/70 focus:outline-none"
-              />
-              <button
-                onClick={() => setSearchModalOpen(false)}
-                className="p-1.5 rounded-lg text-[#A6B3AA] hover:text-white cursor-pointer"
-                aria-label="Close search"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {['All', 'Crypto', 'Finance', 'Technology', 'Politics', 'Sports'].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-[#174D2C] text-[#39FF79]'
-                      : 'bg-[#030805] text-[#A6B3AA] hover:text-white'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            <div className="max-h-72 overflow-y-auto divide-y divide-[rgba(80,255,130,0.08)]">
-              {markets.slice(0, 8).map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => openMarketDetail(m)}
-                  className="w-full py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-[#174D2C]/25 rounded-xl cursor-pointer transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">{m.title}</div>
-                    <div className="text-[11px] font-mono text-[#A6B3AA] mt-0.5">
-                      {m.category} · {m.yesPrice}% YES
-                    </div>
-                  </div>
-                  <ArrowUpRight size={15} className="text-[#39FF79] shrink-0" />
-                </button>
-              ))}
-              {markets.length === 0 && (
-                <div className="py-8 text-center text-xs text-[#A6B3AA]">
-                  No markets matched your search.
-                </div>
-              )}
-            </div>
-
-            <div className="pt-2 border-t border-[rgba(80,255,130,0.12)] flex justify-end">
-              <button
-                onClick={() => handleNavigate('markets')}
-                className="matrix-btn-primary h-9 px-4 rounded-xl text-xs cursor-pointer"
-              >
-                Browse All Markets
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        </main>
 
-      {/* NOTIFICATIONS DRAWER */}
-      <NotificationsDrawer
-        open={notificationsOpen}
-        notifications={notifications}
-        onClose={() => setNotificationsOpen(false)}
-        onMarkAllRead={async () => {
-          await matrixApi.markNotificationsRead().catch(() => {});
-          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-        }}
-      />
+        {/* BOTTOM NAVIGATION BAR: HOME -> TRADES -> HISTORY -> PROFILE */}
+        <BottomNav currentPage={page} onNavigate={handleNavigate} />
 
-      {/* CONNECT WALLET / ACCOUNT MODAL */}
-      {authModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
-          onClick={() => setAuthModalOpen(false)}
-        >
+        {/* GLOBAL SEARCH MODAL */}
+        {searchModalOpen && (
           <div
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[#07110B] border border-[rgba(80,255,130,0.22)] p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/80 backdrop-blur-md p-4 pt-16 sm:pt-24"
+            onClick={() => setSearchModalOpen(false)}
           >
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-xs font-mono uppercase tracking-wider text-[#39FF79]">
-                CONNECT MATRIX WALLET
+            <div
+              className="w-full max-w-xl rounded-3xl matrix-surface-elevated p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 border-b border-[rgba(80,255,130,0.16)] pb-3">
+                <Search size={18} className="text-[#39FF79] shrink-0" />
+                <input
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search prediction markets by event, crypto, rates..."
+                  className="flex-1 bg-transparent text-sm text-white placeholder-[#A6B3AA]/70 focus:outline-none"
+                />
+                <button
+                  onClick={() => setSearchModalOpen(false)}
+                  className="p-1.5 rounded-lg text-[#A6B3AA] hover:text-white hover:bg-white/[0.06] cursor-pointer transition-colors"
+                  aria-label="Close search"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <button
-                onClick={() => setAuthModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-[#174D2C]/40 text-[#A6B3AA] hover:text-white cursor-pointer"
-                aria-label="Close wallet connect modal"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <AuthProfileView
-              currentUser={matrixUser}
-              compliance={compliance}
-              onAuthUpdated={async () => {
-                await loadAccountAndPortfolio();
-                await loadMarketsAndStats();
-                setAuthModalOpen(false);
-              }}
-              onNotify={notify}
-            />
-          </div>
-        </div>
-      )}
 
-      {/* TOAST NOTIFICATIONS */}
-      <div className="fixed bottom-20 right-4 z-[60] space-y-2 max-w-sm">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`px-4 py-3 rounded-xl border text-xs shadow-xl flex items-center gap-2 ${
-              t.type === 'success'
-                ? 'bg-[#0B1510] border-[#39FF79]/50 text-[#8BFFAA]'
-                : t.type === 'error'
-                ? 'bg-[#1c0c10] border-rose-500/40 text-rose-200'
-                : 'bg-[#0B1510] border-[rgba(80,255,130,0.25)] text-white'
-            }`}
-          >
-            {t.type === 'success' ? (
-              <CheckCircle2 size={15} className="text-[#39FF79] shrink-0" />
-            ) : t.type === 'error' ? (
-              <AlertTriangle size={15} className="text-rose-400 shrink-0" />
-            ) : (
-              <Sparkles size={15} className="text-[#39FF79] shrink-0" />
-            )}
-            <span>{t.message}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {['All', 'Crypto', 'Finance', 'Technology', 'Politics', 'Sports'].map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                      selectedCategory === cat
+                        ? 'bg-[#174D2C]/80 text-[#39FF79] border border-[rgba(57,255,121,0.35)]'
+                        : 'bg-[#050C08] text-[#A6B3AA] border border-[rgba(80,255,130,0.12)] hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="max-h-72 overflow-y-auto divide-y divide-[rgba(80,255,130,0.08)]">
+                {markets.slice(0, 8).map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => openMarketDetail(m)}
+                    className="w-full py-3 px-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#174D2C]/25 rounded-xl cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-white truncate">{m.title}</div>
+                      <div className="text-[11px] font-mono text-[#A6B3AA] mt-0.5 tabular-nums">
+                        {m.category} · {m.yesPrice}% YES
+                      </div>
+                    </div>
+                    <ArrowUpRight size={15} className="text-[#39FF79] shrink-0" />
+                  </button>
+                ))}
+                {markets.length === 0 && (
+                  <div className="py-8 text-center text-xs text-[#A6B3AA]">
+                    No markets matched your search.
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-[rgba(80,255,130,0.12)] flex justify-end">
+                <button
+                  onClick={() => handleNavigate('markets')}
+                  className="matrix-btn-primary h-9 px-4 rounded-xl text-xs cursor-pointer"
+                >
+                  Browse All Markets
+                </button>
+              </div>
+            </div>
           </div>
-        ))}
+        )}
+
+        {/* NOTIFICATIONS DRAWER */}
+        <NotificationsDrawer
+          open={notificationsOpen}
+          notifications={notifications}
+          onClose={() => setNotificationsOpen(false)}
+          onMarkAllRead={async () => {
+            await matrixApi.markNotificationsRead().catch(() => {});
+            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          }}
+        />
+
+        {/* CONNECT WALLET / ACCOUNT MODAL */}
+        {authModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+            onClick={() => setAuthModalOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl matrix-surface-elevated p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className="text-xs font-mono uppercase tracking-wider text-[#39FF79]">
+                  CONNECT MATRIX WALLET
+                </div>
+                <button
+                  onClick={() => setAuthModalOpen(false)}
+                  className="p-1.5 rounded-xl hover:bg-[#174D2C]/40 text-[#A6B3AA] hover:text-white cursor-pointer transition-colors"
+                  aria-label="Close wallet connect modal"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <AuthProfileView
+                currentUser={matrixUser}
+                compliance={compliance}
+                onAuthUpdated={async () => {
+                  await loadAccountAndPortfolio();
+                  await loadMarketsAndStats();
+                  setAuthModalOpen(false);
+                }}
+                onNotify={notify}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* TOAST NOTIFICATIONS */}
+        <div className="fixed bottom-20 right-4 z-[60] space-y-2 max-w-sm">
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              className={`px-4 py-3 rounded-xl border text-xs shadow-2xl backdrop-blur-xl flex items-center gap-2 ${
+                t.type === 'success'
+                  ? 'bg-[#08150E]/95 border-[#39FF79]/45 text-[#8BFFAA]'
+                  : t.type === 'error'
+                  ? 'bg-[#1c0c10]/95 border-rose-500/45 text-rose-200'
+                  : 'bg-[#08150E]/95 border-[rgba(80,255,130,0.28)] text-white'
+              }`}
+            >
+              {t.type === 'success' ? (
+                <CheckCircle2 size={15} className="text-[#39FF79] shrink-0" />
+              ) : t.type === 'error' ? (
+                <AlertTriangle size={15} className="text-rose-400 shrink-0" />
+              ) : (
+                <Sparkles size={15} className="text-[#39FF79] shrink-0" />
+              )}
+              <span>{t.message}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

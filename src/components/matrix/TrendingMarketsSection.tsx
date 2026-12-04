@@ -130,7 +130,7 @@ export function TrendingMarketsSection({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Filter markets by title, asset, central bank, or event..."
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[rgba(80,255,130,0.16)] bg-[#07110B] text-xs text-white placeholder-[#A6B3AA]/70 focus:outline-none focus:border-[#39FF79]"
+              className="matrix-input w-full h-10 pl-10 pr-4 rounded-xl text-xs placeholder-[#A6B3AA]/70"
             />
           </div>
 
@@ -140,7 +140,7 @@ export function TrendingMarketsSection({
               value={sortBy}
               onChange={(e) => onSelectSort(e.target.value as MarketSortOption)}
               aria-label="Sort markets"
-              className="h-10 px-3 rounded-xl border border-[rgba(80,255,130,0.18)] bg-[#07110B] text-xs text-white focus:outline-none focus:border-[#39FF79] cursor-pointer"
+              className="matrix-input h-10 px-3 rounded-xl text-xs cursor-pointer"
             >
               <option value="trending">Sort: Trending</option>
               <option value="volume">Sort: Highest Volume</option>
@@ -160,7 +160,7 @@ export function TrendingMarketsSection({
                 onClick={() => onSelectCategory(cat)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#174D2C]/70 text-[#39FF79] border border-[rgba(57,255,121,0.45)]'
+                    ? 'bg-[#174D2C]/75 text-[#39FF79] border border-[rgba(57,255,121,0.45)] shadow-[0_0_16px_-6px_rgba(57,255,121,0.45)]'
                     : 'bg-[#07110B] text-[#A6B3AA] border border-[rgba(80,255,130,0.12)] hover:text-white hover:border-[rgba(80,255,130,0.3)]'
                 }`}
               >
@@ -177,12 +177,12 @@ export function TrendingMarketsSection({
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="h-80 rounded-2xl border border-[rgba(80,255,130,0.12)] bg-[#0B1510] animate-pulse"
+              className="h-80 rounded-2xl border border-[rgba(80,255,130,0.14)] matrix-shimmer"
             />
           ))}
         </div>
       ) : visibleMarkets.length === 0 ? (
-        <div className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] p-10 text-center space-y-3">
+        <div className="matrix-surface rounded-2xl p-10 text-center space-y-3">
           <p className="text-sm text-[#A6B3AA]">No open contracts match your current filter.</p>
           <button
             onClick={() => {
@@ -213,12 +213,12 @@ export function TrendingMarketsSection({
             return (
               <article
                 key={market.id}
-                className="group rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] hover:border-[rgba(57,255,121,0.45)] overflow-hidden flex flex-col transition-all hover:shadow-[0_18px_40px_-20px_rgba(57,255,121,0.3)]"
+                className="group rounded-2xl matrix-surface matrix-card-interactive overflow-hidden flex flex-col"
               >
                 <div className="relative cursor-pointer" onClick={() => onOpenMarket(market)}>
                   <MarketThumbnail market={market} />
                   <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8BFFAA] bg-[#030805]/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[rgba(80,255,130,0.2)]">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#8BFFAA] bg-[#030805]/85 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-[rgba(80,255,130,0.22)]">
                       {market.category} · {market.status}
                     </span>
                     <button

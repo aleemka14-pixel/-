@@ -17,6 +17,8 @@ interface HeroSectionProps {
 const formatCompact = (n: number) =>
   n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${Number(n || 0).toFixed(0)}`;
 
+const HERO_CIRCUIT_TEXTURE = '/assets/aistudio/images_a89d6995.jpeg';
+
 export function HeroSection({
   markets,
   tradingMode,
@@ -82,20 +84,33 @@ export function HeroSection({
 
   return (
     <section className="relative overflow-hidden pt-8 pb-16 sm:pt-12 sm:pb-24">
-      {/* CINEMATIC 3D PLANET & TERRAIN BACKDROP */}
+      {/* CINEMATIC 3D PLANET & SELECTIVE CIRCUIT TRACE BACKDROP */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         <img
           src={HERO_PLANET_IMAGE}
           alt=""
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center opacity-55 scale-[1.02]"
+          className="w-full h-full object-cover object-center opacity-45 scale-[1.02]"
+        />
+        {/* Selective subtle green circuit-board trace texture blended behind hero focal zone */}
+        <div
+          className="hidden sm:block absolute inset-0 opacity-[0.14] mix-blend-screen"
+          style={{
+            backgroundImage: `url(${HERO_CIRCUIT_TEXTURE})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'right center',
+            maskImage:
+              'radial-gradient(ellipse 62% 70% at 74% 46%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 90%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 62% 70% at 74% 46%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, transparent 90%)',
+          }}
         />
         {/* Deep obsidian edge vignette blending seamlessly into #030805 */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 68% 60% at 62% 38%, rgba(57,255,121,0.08) 0%, rgba(3,8,5,0.68) 58%, #030805 95%), linear-gradient(180deg, rgba(3,8,5,0.4) 0%, rgba(3,8,5,0.18) 45%, #030805 100%)',
+              'radial-gradient(ellipse 68% 60% at 62% 38%, rgba(57,255,121,0.08) 0%, rgba(3,8,5,0.74) 58%, #030805 95%), linear-gradient(180deg, rgba(3,8,5,0.42) 0%, rgba(3,8,5,0.22) 45%, #030805 100%)',
           }}
         />
         {/* Subtle geometric emerald orbital arc */}
@@ -166,7 +181,11 @@ export function HeroSection({
           {/* RIGHT COLUMN: LIVE HERO PREDICTION MARKET TRADING PANEL */}
           <div className="lg:col-span-6">
             {activeMarket ? (
-              <div className="matrix-surface-elevated rounded-3xl p-5 sm:p-6 space-y-5 matrix-float-slow">
+              <div className="relative overflow-hidden matrix-surface-elevated matrix-micro-grid rounded-3xl p-5 sm:p-6 space-y-5 matrix-float-slow">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-[#39FF79]/55 to-transparent"
+                />
                 {/* Panel Header */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#39FF79]">
@@ -357,7 +376,7 @@ export function HeroSection({
           onClick={() => setDemoModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl rounded-3xl border border-[rgba(80,255,130,0.25)] bg-[#07110B] p-6 sm:p-7 space-y-5 shadow-2xl"
+            className="w-full max-w-xl rounded-3xl matrix-surface-elevated p-6 sm:p-7 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

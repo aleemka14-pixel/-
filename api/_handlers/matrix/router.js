@@ -29,6 +29,43 @@ function sendJson(res, status, data) {
   return res.status(status).json(data);
 }
 
+function sanitizePublicTrade(t) {
+  if (!t) return null;
+  return {
+    id: t.id,
+    marketId: t.marketId,
+    marketTitle: t.marketTitle,
+    outcomeId: t.outcomeId,
+    side: t.side,
+    shares: t.shares,
+    price: t.price,
+    notionalUsd: t.notionalUsd,
+    feeUsd: t.feeUsd,
+    timestamp: t.timestamp,
+  };
+}
+
+function sanitizeUserTrade(t, viewerUid) {
+  if (!t) return null;
+  const sideAction =
+    t.action ||
+    (t.buyerUserId === viewerUid ? 'BUY' : t.sellerUserId === viewerUid ? 'SELL' : undefined);
+  return {
+    id: t.id,
+    marketId: t.marketId,
+    marketTitle: t.marketTitle,
+    outcomeId: t.outcomeId,
+    side: t.side,
+    action: sideAction,
+    mode: t.mode,
+    shares: t.shares,
+    price: t.price,
+    notionalUsd: t.notionalUsd,
+    feeUsd: t.feeUsd,
+    timestamp: t.timestamp,
+  };
+}
+
 /**
  * Central Matrix Prediction Market API Router
  * Handles all /api/matrix/* endpoints with server-side RBAC, validation, and atomic execution.
@@ -73,7 +110,10 @@ export default async function matrixRouter(req, res, resolvedPathname = '') {
       if (!market) return sendJson(res, 404, { success: false, error: 'Market not found.' });
       const outcomeId = query.outcomeId || market.outcomes[0]?.id || 'yes';
       const orderBook = tradingEngine.getOrderBook(marketId, outcomeId);
-      const recentTrades = matrixStore.trades.filter((t) => t.marketId === marketId).slice(0, 30);
+      const recentTrades = matrixStore.trades
+        .filter((t) => t.marketId === marketId)
+        .slice(0, 30)
+        .map(sanitizePublicTrade);
       return sendJson(res, 200, { success: true, market, orderBook, recentTrades });
     }
 
@@ -257,7 +297,8 @@ export default async function matrixRouter(req, res, resolvedPathname = '') {
         .slice(0, 100);
       const trades = matrixStore.trades
         .filter((t) => t.mode === mode && (t.userId === authRes.uid || t.buyerUserId === authRes.uid || t.sellerUserId === authRes.uid))
-        .slice(0, 100);
+        .slice(0, 100)
+        .map((t) => sanitizeUserTrade(t, authRes.uid));
       const ledger = doubleEntryLedger.getUserLedger(authRes.uid, mode, 100);
       const reconciliation = doubleEntryLedger.reconcileWallet(authRes.uid, mode);
       return sendJson(res, 200, { success: true, mode, ...portfolio, orders, trades, ledger, reconciliation });
@@ -574,7 +615,7 @@ export default async function matrixRouter(req, res, resolvedPathname = '') {
 
     return sendJson(res, 404, { success: false, error: `Matrix API endpoint '${subPath}' not found.`, errorCode: 'NOT_FOUND' });
   } catch (err) {
-    const status = err.message?.includes('Forbidden') ? 403 : err.message?.includes('not found') ? 404 : 400;
-    return sendJson(res, status, { success: false, error: err.message || 'Matrix API request failed.' });
+    const status = err.statusCode || (err.message?.includes('Forbidden') ? 403 : err.message?.includes('not found') ? 404 : 400);
+    return sendJson(res, status, { success: false, error: err.message || 'Matrix API request failed.', ...(err.code ? { errorCode: err.code } : {}) });
   }
 }

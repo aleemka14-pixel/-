@@ -710,33 +710,42 @@ export class MarketEngine {
       const targetStatus = cancel ? 'Cancelled' : 'Resolved';
 
       // 1. Cancel all open/partial limit orders for this market and release locked margin
+      let cancelledOrdersCount = 0;
+      let releasedMarginUsd = 0;
+      const touchedWallets = new Set();
+
       for (const order of matrixStore.orders.values()) {
         if (order.marketId === marketId && (order.status === 'open' || order.status === 'partial')) {
-          const remainingShares = order.shares - order.filledShares;
-          if (order.side === 'BUY' && remainingShares > 0 && order.reservedAmountRemaining > 0) {
+          touchedWallets.add(`${order.mode}:${order.userId}`);
+          if (order.action === 'BUY' && order.reservedAmountRemaining > 0) {
+            const releaseAmt = order.reservedAmountRemaining;
             await doubleEntryLedger.releaseFunds({
               userId: order.userId,
               mode: order.mode,
-              amount: order.reservedAmountRemaining,
+              amount: releaseAmt,
               referenceId: order.id,
               idempotencyKey: `settle_cancel_${order.id}`,
               description: `Auto-cancel order on market ${targetStatus.toLowerCase()}`,
             });
+            releasedMarginUsd = Math.round((releasedMarginUsd + releaseAmt + Number.EPSILON) * 100) / 100;
             order.reservedAmountRemaining = 0;
           }
           order.status = 'cancelled';
           order.updatedAt = now;
           matrixStore.persistDoc('orders', order.id, order);
           matrixStore.emit('user:order', order);
+          cancelledOrdersCount += 1;
         }
       }
 
       // 2. Settle all open positions
       let settledPositionsCount = 0;
+      let expectedPayoutUsd = 0;
       let totalPayoutUsd = 0;
 
       for (const [posKey, pos] of matrixStore.positions.entries()) {
         if (pos.marketId === marketId && pos.shares > 0) {
+          touchedWallets.add(`${pos.mode}:${pos.userId}`);
           let payout = 0;
           if (cancel) {
             // Refund cost basis on market cancellation
@@ -749,6 +758,7 @@ export class MarketEngine {
             payout = isWinning ? pos.shares * 1.0 : 0;
           }
 
+          expectedPayoutUsd = Math.round((expectedPayoutUsd + payout + Number.EPSILON) * 100) / 100;
           const realizedPnl = Math.round((payout - pos.costBasis + Number.EPSILON) * 100) / 100;
           if (payout > 0) {
             await doubleEntryLedger.creditSettlement({
@@ -762,7 +772,7 @@ export class MarketEngine {
                 ? `Refund for cancelled market: ${market.title}`
                 : `Winning settlement payout (${pos.shares} shares @ $1.00): ${market.title}`,
             });
-            totalPayoutUsd += payout;
+            totalPayoutUsd = Math.round((totalPayoutUsd + payout + Number.EPSILON) * 100) / 100;
           }
 
           pos.realizedPnl = Math.round(((pos.realizedPnl || 0) + realizedPnl + Number.EPSILON) * 100) / 100;
@@ -788,10 +798,24 @@ export class MarketEngine {
         }
       }
 
+      if (Math.abs(totalPayoutUsd - expectedPayoutUsd) > 0.01) {
+        throw new Error(`Settlement payout reconciliation mismatch: paid $${totalPayoutUsd}, expected $${expectedPayoutUsd}`);
+      }
+
+      for (const wm of touchedWallets) {
+        const [modePart, ...uidParts] = wm.split(':');
+        const uid = uidParts.join(':');
+        const recon = doubleEntryLedger.reconcileWallet(uid, modePart);
+        if (!recon.reconciled) {
+          throw new Error(`Post-settlement wallet reconciliation failed for ${uid} (${modePart}): discrepancy=${recon.discrepancy}`);
+        }
+      }
+
       // 3. Finalize market status and record resolution
       const prevStatus = market.status;
       market.status = targetStatus;
       market.winningOutcomeId = cancel ? null : winningOutcomeId;
+      market.openInterest = 0;
       market.resolvedAt = now;
       market.updatedAt = now;
       if (!cancel && market.format === 'binary') {
@@ -815,7 +839,11 @@ export class MarketEngine {
         actorRole,
         resolutionNote,
         settledPositionsCount,
+        cancelledOrdersCount,
+        releasedMarginUsd,
+        expectedPayoutUsd,
         totalPayoutUsd,
+        reconciled: true,
         timestamp: now,
       };
 
@@ -830,7 +858,7 @@ export class MarketEngine {
         module: 'markets',
         targetId: marketId,
         before: { status: prevStatus },
-        after: { status: targetStatus, winningOutcomeId, settledPositionsCount, totalPayoutUsd },
+        after: { status: targetStatus, winningOutcomeId, settledPositionsCount, cancelledOrdersCount, releasedMarginUsd, totalPayoutUsd, reconciled: true },
       });
 
       matrixStore.emit('market:status', market);

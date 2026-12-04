@@ -265,13 +265,54 @@ export const authRbacService = {
     return { token, session };
   },
 
-  async authenticateRequest(req) {
-    const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
-    const token = typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')
-      ? authHeader.substring(7).trim()
-      : null;
+  async verifySupabaseToken(token) {
+    const supabaseUrl = (process.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+    const supabaseKey = (
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      ''
+    ).trim();
+    if (!supabaseUrl || !supabaseKey || !token || token.split('.').length !== 3) {
+      return null;
+    }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        method: 'GET',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${token}`,
+        },
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        return null;
+      }
+      const supaUser = await response.json().catch(() => null);
+      if (!supaUser || !supaUser.id) {
+        return null;
+      }
+      const meta = supaUser.user_metadata || {};
+      const displayName = String(
+        meta.full_name || meta.name || meta.display_name || (supaUser.email ? supaUser.email.split('@')[0] : 'Matrix Trader')
+      ).trim();
+      return {
+        authenticated: true,
+        uid: supaUser.id,
+        email: supaUser.email || '',
+        displayName,
+        emailVerified: Boolean(supaUser.email_confirmed_at || supaUser.confirmed_at),
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
 
-    if (!token) {
+  async authenticateBearerToken(token) {
+    if (!token || typeof token !== 'string') {
       return { authenticated: false, error: 'Missing Authorization Bearer token.', errorCode: 'UNAUTHORIZED' };
     }
 
@@ -285,6 +326,9 @@ export const authRbacService = {
       if (!user) {
         return { authenticated: false, error: 'User account no longer exists.', errorCode: 'USER_NOT_FOUND' };
       }
+      if (user.status === 'banned') {
+        return { authenticated: false, error: 'This account has been suspended.', errorCode: 'ACCOUNT_BANNED' };
+      }
       verified.session.lastSeenAt = Date.now();
       return {
         authenticated: true,
@@ -296,7 +340,48 @@ export const authRbacService = {
       };
     }
 
-    // 2. Check Firebase ID token
+    // 2. Check Supabase Auth JWT via Supabase /auth/v1/user
+    const supaAuth = await this.verifySupabaseToken(token);
+    if (supaAuth?.authenticated) {
+      const user = this.getOrProvisionUser({
+        uid: supaAuth.uid,
+        email: supaAuth.email,
+        displayName: supaAuth.displayName,
+      });
+      if (user.status === 'banned') {
+        return { authenticated: false, error: 'This account has been suspended.', errorCode: 'ACCOUNT_BANNED' };
+      }
+      if (supaAuth.emailVerified && !user.emailVerified) {
+        user.emailVerified = true;
+      }
+      return {
+        authenticated: true,
+        uid: user.id,
+        email: user.email,
+        role: user.role,
+        user: sanitizeUser(user),
+      };
+    }
+
+    return null;
+  },
+
+  async authenticateRequest(req) {
+    const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
+    const token = typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.substring(7).trim()
+      : null;
+
+    if (!token) {
+      return { authenticated: false, error: 'Missing Authorization Bearer token.', errorCode: 'UNAUTHORIZED' };
+    }
+
+    const tokenRes = await this.authenticateBearerToken(token);
+    if (tokenRes) {
+      return tokenRes;
+    }
+
+    // 3. Fallback: Check Firebase ID token
     const fbAuth = await verifyAuthToken(req);
     if (!fbAuth.authenticated) {
       return fbAuth;
@@ -307,6 +392,10 @@ export const authRbacService = {
       email: fbAuth.email,
       displayName: fbAuth.email ? fbAuth.email.split('@')[0] : 'Matrix User',
     });
+
+    if (user.status === 'banned') {
+      return { authenticated: false, error: 'This account has been suspended.', errorCode: 'ACCOUNT_BANNED' };
+    }
 
     return {
       authenticated: true,

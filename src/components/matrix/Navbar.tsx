@@ -92,20 +92,21 @@ export function Navbar({
   const formattedBalance = formatCurrencyValue(rawBalance, preferredCurrency, exchangeRates);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#0A151C] border-b border-white/[0.08]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 w-full bg-[#0A151C]/95 backdrop-blur-xl border-b border-white/[0.06] transform-gpu will-change-transform [contain:layout_style]">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
         {/* LEFT: MATRIX SCRIPT LOGO */}
         <button
+          type="button"
           onClick={() => onNavigate('home')}
-          className="flex items-center cursor-pointer shrink-0 focus:outline-none"
+          className="flex items-center cursor-pointer shrink-0 focus:outline-none transition-transform duration-150 active:scale-[0.98] transform-gpu"
           aria-label="MATRIX Home"
         >
-          <MatrixLogoMark height={40} />
+          <MatrixLogoMark height={36} />
         </button>
 
-        {/* CENTER: CURRENCY / BALANCE CAPSULE + CIRCULAR WALLET BUTTON */}
+        {/* CENTER: CURRENCY / BALANCE CAPSULE + WALLET ACTION */}
         <div className="relative flex items-center justify-center" ref={balanceRef}>
-          <div className="inline-flex items-center rounded-full bg-[#060C10] border border-white/[0.11] p-1 pl-2.5 sm:pl-3 gap-2 shadow-inner">
+          <div className="inline-flex items-center rounded-full bg-[#060C10]/95 border border-white/[0.12] hover:border-white/25 p-1 pl-2.5 sm:pl-3 gap-2 shadow-inner transition-colors duration-150 transform-gpu">
             <button
               type="button"
               onClick={() => {
@@ -117,7 +118,7 @@ export function Navbar({
             >
               {/* Circular orange coin emblem */}
               <span
-                className="w-5 h-5 rounded-full bg-[#F7931A] text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-sm"
+                className="w-5 h-5 rounded-full bg-[#F79621] text-white flex items-center justify-center text-[11px] font-bold shrink-0 shadow-sm"
                 aria-hidden="true"
               >
                 {currencySymbol.slice(0, 1)}
@@ -130,8 +131,8 @@ export function Navbar({
 
               <ChevronDown
                 size={15}
-                className={`text-[#B5C2CC] transition-transform shrink-0 ${
-                  balanceMenuOpen ? 'rotate-180' : ''
+                className={`text-[#D0D8DD] transition-transform duration-150 transform-gpu shrink-0 ${
+                  balanceMenuOpen ? 'rotate-180 text-white' : ''
                 }`}
               />
             </button>
@@ -145,7 +146,7 @@ export function Navbar({
               }}
               aria-label="Open Wallet"
               title="Open Wallet & Cash Gateways"
-              className="w-8 h-8 rounded-full bg-[#1475E1] hover:bg-[#2385F3] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-sm"
+              className="w-8 h-8 rounded-full bg-[#1475E1] hover:bg-[#1982F5] active:scale-95 text-white flex items-center justify-center shrink-0 transition-[background-color,transform] duration-150 transform-gpu cursor-pointer shadow-sm"
             >
               <Wallet size={15} />
             </button>
@@ -153,15 +154,15 @@ export function Navbar({
 
           {/* Currency & Margin Mode Dropdown */}
           {balanceMenuOpen && (
-            <div className="absolute top-full mt-2 w-64 rounded-2xl border border-[rgba(80,255,130,0.2)] bg-[#07110B]/95 backdrop-blur-xl p-3 shadow-2xl z-50 space-y-3">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#A6B3AA]">
+            <div className="absolute top-full mt-2 w-64 rounded-2xl bg-[#0F212E]/98 backdrop-blur-xl border border-white/10 p-3.5 shadow-2xl z-50 space-y-3 transform-gpu origin-top matrix-dropdown-enter">
+              <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                 <span>MARGIN MODE</span>
-                <div className="inline-flex rounded-lg border border-[rgba(80,255,130,0.2)] bg-[#030805] p-0.5">
+                <div className="inline-flex rounded-lg border border-white/10 bg-[#07131B] p-0.5">
                   <button
                     type="button"
                     onClick={() => onSwitchMode('demo')}
-                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer ${
-                      tradingMode === 'demo' ? 'bg-[#174D2C] text-[#39FF79]' : 'text-[#A6B3AA]'
+                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer transition-colors duration-150 ${
+                      tradingMode === 'demo' ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400'
                     }`}
                   >
                     Demo
@@ -169,8 +170,8 @@ export function Navbar({
                   <button
                     type="button"
                     onClick={() => onSwitchMode('production')}
-                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer ${
-                      tradingMode === 'production' ? 'bg-amber-500/20 text-amber-300' : 'text-[#A6B3AA]'
+                    className={`px-2 py-0.5 rounded text-[10px] cursor-pointer transition-colors duration-150 ${
+                      tradingMode === 'production' ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400'
                     }`}
                   >
                     Prod
@@ -179,7 +180,7 @@ export function Navbar({
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#A6B3AA]">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
                   Display Currency
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -194,10 +195,10 @@ export function Navbar({
                           onSelectCurrency(code);
                           setBalanceMenuOpen(false);
                         }}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-mono border cursor-pointer transition-colors ${
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-mono border cursor-pointer transition-colors duration-150 ${
                           active
-                            ? 'bg-[#174D2C]/70 border-[#39FF79] text-[#39FF79]'
-                            : 'bg-[#030805] border-white/10 text-[#A6B3AA] hover:text-white'
+                            ? 'bg-[#1475E1]/20 border-[#1475E1] text-white'
+                            : 'bg-[#07131B] border-white/10 text-slate-300 hover:text-white hover:border-white/25'
                         }`}
                       >
                         {info?.symbol || ''} {code}
@@ -213,7 +214,7 @@ export function Navbar({
                   setBalanceMenuOpen(false);
                   onNavigate('wallet');
                 }}
-                className="w-full matrix-btn-primary h-9 rounded-xl text-xs cursor-pointer"
+                className="w-full bg-[#1475E1] hover:bg-[#1982F5] active:scale-[0.98] text-white font-semibold h-9 rounded-xl text-xs cursor-pointer transition-[background-color,transform] duration-150 transform-gpu"
               >
                 Deposit / Withdraw
               </button>
@@ -229,12 +230,12 @@ export function Navbar({
               setProfileMenuOpen(false);
               onOpenNotifications();
             }}
-            className="relative h-9 w-9 rounded-xl hover:bg-white/[0.06] flex items-center justify-center text-[#E6EDF2] hover:text-white cursor-pointer transition-colors"
+            className="relative h-9 w-9 rounded-xl hover:bg-white/[0.06] active:scale-95 flex items-center justify-center text-[#D0D8DD] hover:text-white cursor-pointer transition-[background-color,color,transform] duration-150 transform-gpu"
             aria-label="Notifications"
           >
-            <Bell size={19} fill="currentColor" className="opacity-90" />
+            <Bell size={19} fill="currentColor" />
             {unreadNotifications > 0 && (
-              <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[#39FF79] text-[#030805] text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+              <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-[#1475E1] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
                 {unreadNotifications}
               </span>
             )}
@@ -249,28 +250,28 @@ export function Navbar({
               }}
               aria-expanded={profileMenuOpen}
               aria-label="Account & Menu"
-              className={`relative h-9 w-9 rounded-xl hover:bg-white/[0.06] flex items-center justify-center cursor-pointer transition-colors ${
-                currentPage === 'account' ? 'text-[#39FF79]' : 'text-[#E6EDF2] hover:text-white'
+              className={`relative h-9 w-9 rounded-xl hover:bg-white/[0.06] active:scale-95 flex items-center justify-center cursor-pointer transition-[background-color,color,transform] duration-150 transform-gpu ${
+                currentPage === 'account' ? 'text-white' : 'text-[#D0D8DD] hover:text-white'
               }`}
             >
-              <User size={19} fill="currentColor" className="opacity-90" />
+              <User size={19} fill="currentColor" />
               {currentUser && (
                 <span
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#39FF79] ring-2 ring-[#091217]"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0A151C]"
                   aria-hidden="true"
                 />
               )}
             </button>
 
             {profileMenuOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-[rgba(80,255,130,0.2)] bg-[#07110B]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
-                <div className="px-3 py-2 border-b border-[rgba(80,255,130,0.12)] mb-1">
+              <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#0F212E]/98 backdrop-blur-xl border border-white/10 p-1.5 shadow-2xl z-50 transform-gpu origin-top-right matrix-dropdown-enter">
+                <div className="px-3 py-2 border-b border-white/10 mb-1">
                   {currentUser ? (
                     <>
                       <div className="text-xs font-semibold text-white truncate">
                         {currentUser.displayName}
                       </div>
-                      <div className="text-[11px] font-mono text-[#8BFFAA] truncate">
+                      <div className="text-[11px] font-mono text-slate-400 truncate">
                         {currentUser.email}
                       </div>
                     </>
@@ -281,7 +282,7 @@ export function Navbar({
                         setProfileMenuOpen(false);
                         onOpenConnectModal();
                       }}
-                      className="w-full matrix-btn-primary h-8 rounded-lg text-xs cursor-pointer"
+                      className="w-full bg-[#1475E1] hover:bg-[#1982F5] active:scale-[0.98] text-white font-semibold h-8 rounded-lg text-xs cursor-pointer transition-[background-color,transform] duration-150 transform-gpu"
                     >
                       Sign In / Connect Wallet
                     </button>
@@ -312,13 +313,13 @@ export function Navbar({
                         onNavigate(item.id);
                         setProfileMenuOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs cursor-pointer text-left transition-colors ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs cursor-pointer text-left transition-colors duration-150 ${
                         currentPage === item.id
-                          ? 'bg-[#174D2C]/55 text-[#39FF79]'
-                          : 'text-[#A6B3AA] hover:text-white hover:bg-[#174D2C]/30'
+                          ? 'bg-white/10 text-white'
+                          : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
                       }`}
                     >
-                      <Icon size={14} className="text-[#39FF79] shrink-0" />
+                      <Icon size={14} className="text-[#1475E1] shrink-0" />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -326,14 +327,14 @@ export function Navbar({
 
                 {currentUser && (
                   <>
-                    <div className="my-1 border-t border-[rgba(80,255,130,0.12)]" />
+                    <div className="my-1 border-t border-white/10" />
                     <button
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
                         onLogout();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-300 hover:bg-rose-500/10 cursor-pointer text-left"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-300 hover:bg-rose-500/10 cursor-pointer text-left transition-colors duration-150"
                     >
                       <LogOut size={14} />
                       <span>Sign Out</span>

@@ -1,4 +1,4 @@
-import { getSupabaseSession } from './supabase';
+import { getSupabaseSession, supabaseClient } from './supabase';
 
 // In-memory session token (never persisted to localStorage/sessionStorage for XSS safety)
 let memoryMatrixToken: string | null = null;
@@ -13,6 +13,8 @@ export function getMatrixSessionToken(): string | null {
 
 async function resolveBearerToken(): Promise<string | null> {
   if (memoryMatrixToken) return memoryMatrixToken;
+  const freshToken = await supabaseClient.getFreshAccessToken().catch(() => null);
+  if (freshToken) return freshToken;
   const supaSession = getSupabaseSession();
   if (supaSession?.access_token) return supaSession.access_token;
   return null;

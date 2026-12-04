@@ -100,7 +100,7 @@ export function AnalyticsView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Market Movement Curve */}
-        <div className="lg:col-span-7 rounded-2xl border border-[rgba(80,255,130,0.16)] bg-[#0B1510] p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-2xl matrix-surface p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-medium text-white flex items-center gap-2">
@@ -144,7 +144,7 @@ export function AnalyticsView({
         </div>
 
         {/* Category Volume Trends */}
-        <div className="lg:col-span-5 rounded-2xl border border-[rgba(80,255,130,0.16)] bg-[#0B1510] p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-2xl matrix-surface p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-medium text-white flex items-center gap-2">
               <BarChart3 size={15} className="text-[#39FF79]" />
@@ -177,7 +177,7 @@ export function AnalyticsView({
       </div>
 
       {/* Popular Predictions Table */}
-      <div className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] overflow-hidden">
+      <div className="rounded-2xl matrix-surface overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[rgba(80,255,130,0.12)] flex items-center justify-between">
           <span className="text-xs font-mono uppercase tracking-wider text-[#8BFFAA]">
             HIGH-ACTIVITY CONTRACTS

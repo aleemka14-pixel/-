@@ -1,11 +1,28 @@
 import { WebSocketServer } from 'ws';
 import { matrixStore } from '../database/matrix-store.js';
+import { authRbacService } from './auth-rbac-service.js';
+
+function sanitizePublicTradePayload(trade) {
+  if (!trade || typeof trade !== 'object') return trade;
+  return {
+    id: trade.id,
+    marketId: trade.marketId,
+    marketTitle: trade.marketTitle,
+    outcomeId: trade.outcomeId,
+    side: trade.side,
+    shares: trade.shares,
+    price: trade.price,
+    notionalUsd: trade.notionalUsd,
+    feeUsd: trade.feeUsd,
+    timestamp: trade.timestamp,
+  };
+}
 
 /**
  * MATRIX REAL-TIME WEBSOCKET GATEWAY
  *
- * Streams live market prices, order book updates, executed trades,
- * market status transitions, user order/position updates, and notifications.
+ * Streams live market prices, anonymized executed trades, market status transitions,
+ * and authenticated private user order/position/notification events.
  */
 class RealtimeWsGateway {
   constructor() {
@@ -44,9 +61,7 @@ class RealtimeWsGateway {
 
       try {
         const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-        const uid = url.searchParams.get('uid');
         const mkt = url.searchParams.get('marketId');
-        if (uid) clientMeta.userId = uid;
         if (mkt) clientMeta.subscribedMarkets.add(mkt);
       } catch {
         // ignore query parse errors
@@ -64,7 +79,7 @@ class RealtimeWsGateway {
         clientMeta.isAlive = true;
       });
 
-      ws.on('message', (raw) => {
+      ws.on('message', async (raw) => {
         try {
           const msg = JSON.parse(String(raw));
           if (msg.type === 'ping') {
@@ -73,8 +88,15 @@ class RealtimeWsGateway {
             clientMeta.subscribedMarkets.add(String(msg.marketId));
           } else if (msg.type === 'unsubscribe:market' && msg.marketId) {
             clientMeta.subscribedMarkets.delete(String(msg.marketId));
-          } else if (msg.type === 'auth:identify' && msg.userId) {
-            clientMeta.userId = String(msg.userId);
+          } else if (msg.type === 'auth:authenticate' && typeof msg.token === 'string' && msg.token.trim()) {
+            const authRes = await authRbacService.authenticateBearerToken(msg.token.trim());
+            if (authRes?.authenticated && authRes.uid) {
+              clientMeta.userId = authRes.uid;
+            } else {
+              clientMeta.userId = null;
+            }
+          } else if (msg.type === 'auth:signout') {
+            clientMeta.userId = null;
           }
         } catch {
           // ignore malformed client frames
@@ -109,7 +131,9 @@ class RealtimeWsGateway {
 
   broadcastEvent(event, payload) {
     if (!this.wss || this.clients.size === 0) return;
-    const frame = JSON.stringify({ type: event, data: payload, timestamp: Date.now() });
+
+    const safePayload = event === 'market:trade' ? sanitizePublicTradePayload(payload) : payload;
+    const frame = JSON.stringify({ type: event, data: safePayload, timestamp: Date.now() });
 
     const isPrivateUserEvent =
       event === 'user:order' || event === 'user:position' || event === 'user:notification';

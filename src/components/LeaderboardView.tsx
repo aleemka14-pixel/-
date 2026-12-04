@@ -97,7 +97,7 @@ export const LeaderboardView = memo(function LeaderboardView({
 
           <button
             onClick={loadLeaderboard}
-            className="h-9 px-3 rounded-xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] text-xs text-[#A6B3AA] hover:text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="matrix-btn-secondary h-9 px-3 rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <RefreshCw size={13} /> Refresh
           </button>
@@ -105,15 +105,15 @@ export const LeaderboardView = memo(function LeaderboardView({
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] p-12 text-center text-sm text-[#A6B3AA]">
+        <div className="matrix-surface rounded-2xl p-12 text-center text-sm text-[#A6B3AA]">
           Loading verified leaderboard standings...
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-rose-500/30 bg-[#0B1510] p-8 text-center text-sm text-rose-300">
+        <div className="matrix-surface rounded-2xl border-rose-500/30 p-8 text-center text-sm text-rose-300">
           {error}
         </div>
       ) : sortedEntries.length === 0 ? (
-        <div className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] p-10 text-center space-y-4">
+        <div className="matrix-surface matrix-micro-grid rounded-2xl p-10 text-center space-y-4">
           <Trophy size={28} className="mx-auto text-[#39FF79]" />
           <div>
             <h2 className="font-display text-lg font-semibold text-white">No Active Sandbox Trades Recorded Yet</h2>
@@ -131,11 +131,11 @@ export const LeaderboardView = memo(function LeaderboardView({
           )}
         </div>
       ) : (
-        <div className="rounded-2xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] overflow-hidden">
+        <div className="matrix-surface rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[rgba(80,255,130,0.12)] text-[11px] font-mono uppercase tracking-wider text-[#A6B3AA]">
+                <tr className="border-b border-[rgba(80,255,130,0.12)] text-[11px] font-mono uppercase tracking-wider text-[#8EA697] bg-[#050C08]/75">
                   <th className="py-3.5 px-4 w-16">Rank</th>
                   <th className="py-3.5 px-4">Trader</th>
                   <th className="py-3.5 px-4 text-right">Realized P&amp;L</th>
@@ -147,7 +147,7 @@ export const LeaderboardView = memo(function LeaderboardView({
               </thead>
               <tbody className="divide-y divide-[rgba(80,255,130,0.08)] text-sm">
                 {sortedEntries.map((row, idx) => (
-                  <tr key={row.id} className="hover:bg-[#174D2C]/20 transition-colors">
+                  <tr key={row.id} className="hover:bg-[#0E1B14]/70 transition-colors">
                     <td className="py-3.5 px-4 font-mono font-semibold text-[#39FF79] tabular-nums">
                       #{idx + 1}
                     </td>

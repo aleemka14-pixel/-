@@ -359,41 +359,41 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
       </div>
 
       {/* HEADER SECTION */}
-      <div id="deposit-header-section" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
+      <div id="deposit-header-section" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[rgba(80,255,130,0.14)]">
         <div className="space-y-1.5">
           <button
             type="button"
             onClick={() => { playSound('CLICK'); onBack(); }}
-            className="flex items-center gap-2 text-slate-400 hover:text-white text-xs font-mono font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-800 transition-all cursor-pointer mb-2"
+            className="matrix-btn-secondary flex items-center gap-2 text-xs font-mono font-black uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer mb-2"
           >
-            <ArrowLeft className="w-4 h-4 text-emerald-400" />
+            <ArrowLeft className="w-4 h-4 text-[#39FF79]" />
             Wallet Overview
           </button>
           
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl flex items-center justify-center shadow-lg">
+            <div className="w-10 h-10 bg-[#0E1B14] border border-[rgba(57,255,121,0.3)] text-[#39FF79] rounded-xl flex items-center justify-center shadow-lg">
               <ArrowUpRight className="w-5.5 h-5.5" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-display font-black text-white uppercase tracking-wider">
+              <h1 className="text-xl sm:text-2xl font-display font-black text-[#ECFDF1] uppercase tracking-wider">
                 Deposit Funds
               </h1>
-              <p className="text-xs text-slate-400">
-                Instant UPI Payment Gateway
+              <p className="text-xs text-[#84A38D]">
+                Instant UPI & Crypto Payment Gateways
               </p>
             </div>
           </div>
         </div>
 
         {/* Balance Widget */}
-        <div className="bg-slate-900 border border-slate-800 px-5 py-3 rounded-2xl flex items-center gap-4 shadow-md self-start sm:self-auto">
+        <div className="matrix-surface px-5 py-3 rounded-2xl flex items-center gap-4 self-start sm:self-auto">
           <div className="space-y-0.5">
-            <span className="text-[8px] font-bold text-slate-500 uppercase tracking-widest font-mono block">Current Wallet Balance</span>
-            <span className="text-base font-mono font-black text-emerald-400 tracking-tight">
+            <span className="text-[8px] font-bold text-[#708D79] uppercase tracking-widest font-mono block">Current Wallet Balance</span>
+            <span className="text-base font-mono font-black text-[#39FF79] tracking-tight tabular-nums">
               {availableBalanceFormatted}
             </span>
           </div>
-          <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-emerald-400 border border-emerald-500/20">
+          <div className="w-8 h-8 rounded-full bg-[#0E1B14] flex items-center justify-center text-[#39FF79] border border-[rgba(57,255,121,0.28)]">
             <Wallet className="w-4 h-4" />
           </div>
         </div>
@@ -406,14 +406,14 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
         <div id="deposit-left-column" className="lg:col-span-8 space-y-6 w-full">
           
           {/* DEPOSIT METHOD TABS (UPI OR CRYPTO) */}
-          <div className="grid grid-cols-2 gap-3 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+          <div className="grid grid-cols-2 gap-3 bg-[#050C08] p-1.5 rounded-2xl border border-[rgba(80,255,130,0.16)]">
             <button
               type="button"
               onClick={() => { setActiveMethod('upi'); playSound('CLICK'); }}
               className={`py-3.5 px-4 rounded-xl flex items-center justify-center gap-2.5 transition-all cursor-pointer font-mono font-black text-xs uppercase tracking-wider ${
                 activeMethod === 'upi'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  ? 'matrix-btn-primary text-[#030805]'
+                  : 'text-[#84A38D] hover:text-[#ECFDF1] hover:bg-[#0E1B14]'
               }`}
             >
               <Smartphone className="w-4 h-4" />
@@ -425,8 +425,8 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
               onClick={() => { setActiveMethod('crypto'); playSound('CLICK'); }}
               className={`py-3.5 px-4 rounded-xl flex items-center justify-center gap-2.5 transition-all cursor-pointer font-mono font-black text-xs uppercase tracking-wider ${
                 activeMethod === 'crypto'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  ? 'matrix-btn-primary text-[#030805]'
+                  : 'text-[#84A38D] hover:text-[#ECFDF1] hover:bg-[#0E1B14]'
               }`}
             >
               <Coins className="w-4 h-4" />
@@ -436,29 +436,30 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
 
           {/* UPI FORM */}
           {activeMethod === 'upi' && (
-            <form onSubmit={handlePayWithUpi} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xl">
+            <form onSubmit={handlePayWithUpi} className="matrix-surface-elevated matrix-micro-grid rounded-2xl p-6 sm:p-7 space-y-6 relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/45 to-transparent pointer-events-none" />
               
               {/* Header / Gateway Badge */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center justify-between pb-4 border-b border-[rgba(80,255,130,0.12)]">
                 <div>
-                  <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest font-mono block">INSTANT UPI GATEWAY</span>
-                  <h3 className="text-lg font-display font-black text-white tracking-tight flex items-center gap-2">
-                    <Smartphone className="w-5 h-5 text-emerald-400" />
+                  <span className="text-[9px] font-bold text-[#39FF79] uppercase tracking-widest font-mono block">INSTANT UPI GATEWAY</span>
+                  <h3 className="text-lg font-display font-black text-[#ECFDF1] tracking-tight flex items-center gap-2">
+                    <Smartphone className="w-5 h-5 text-[#39FF79]" />
                     UPI Deposit
                   </h3>
                 </div>
-                <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 uppercase flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="text-[9px] font-mono font-black text-[#8BFFAA] bg-[#050C08] px-3 py-1 rounded-full border border-[rgba(57,255,121,0.28)] uppercase flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#39FF79]" />
                   ACTIVE GATEWAY
                 </span>
               </div>
 
               {/* Presets Grid */}
               <div className="space-y-2.5">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono">
+                <label className="block text-[10px] font-black text-[#84A38D] uppercase tracking-widest font-mono">
                   Select Deposit Amount (INR)
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
                   {upiPresets.map((preset) => (
                     <button
                       key={preset}
@@ -466,8 +467,8 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                       onClick={() => { setUpiAmount(String(preset)); playSound('CLICK'); }}
                       className={`py-3 px-2 rounded-xl text-xs font-mono font-black border transition-all cursor-pointer ${
                         Number(upiAmount) === preset
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20 scale-[1.02]'
-                          : 'bg-slate-950/80 hover:bg-slate-800 text-slate-300 border-slate-800'
+                          ? 'bg-[#39FF79] text-[#030805] border-[#8BFFAA] shadow-md shadow-[#39FF79]/20 scale-[1.02]'
+                          : 'bg-[#050C08]/85 hover:bg-[#0E1B14] text-[#B6D4BE] border-[rgba(80,255,130,0.16)]'
                       }`}
                     >
                       ₹{preset.toLocaleString('en-IN')}
@@ -478,11 +479,11 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
 
               {/* Amount Input Field */}
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono">
+                <label className="block text-[10px] font-black text-[#84A38D] uppercase tracking-widest font-mono">
                   Custom Amount (₹100 - ₹1,00,000)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono font-black text-emerald-400 text-xl">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono font-black text-[#39FF79] text-xl">
                     ₹
                   </span>
                   <input
@@ -492,18 +493,18 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                     placeholder="Enter amount (e.g. 500)"
                     value={upiAmount}
                     onChange={(e) => setUpiAmount(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 rounded-xl pl-10 pr-4 py-3.5 text-xl font-mono font-black text-white focus:outline-none transition-all"
+                    className="matrix-input w-full rounded-xl pl-10 pr-4 py-3.5 text-xl font-mono font-black tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Info / Instructions Box */}
-              <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 text-xs font-mono text-slate-400 space-y-1.5">
-                <div className="flex items-center gap-2 text-white font-bold">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="bg-[#050C08]/85 border border-[rgba(80,255,130,0.14)] rounded-xl p-4 text-xs font-mono text-[#84A38D] space-y-1.5">
+                <div className="flex items-center gap-2 text-[#ECFDF1] font-bold">
+                  <ShieldCheck className="w-4 h-4 text-[#39FF79] shrink-0" />
                   How UPI Checkout Works:
                 </div>
-                <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-400">
+                <ul className="list-disc list-inside space-y-1 text-[11px] text-[#84A38D]">
                   <li>Clicking PAY will open the official UPI checkout page.</li>
                   <li>Complete your payment using UPI, NetBanking, or QR code.</li>
                   <li>Your wallet balance will be credited automatically once confirmed.</li>
@@ -514,11 +515,11 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-4 rounded-xl font-mono text-sm font-black uppercase tracking-wider bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-xl shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="matrix-btn-primary w-full py-4 rounded-xl font-mono text-sm font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed tabular-nums"
               >
                 {isSubmitting ? (
                   <>
-                    <RefreshCw className="w-5 h-5 animate-spin text-slate-950" />
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#030805]" />
                     Generating UPI Order...
                   </>
                 ) : (
@@ -534,45 +535,46 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
 
           {/* CRYPTO FORM (TRC20 GATEWAY) */}
           {activeMethod === 'crypto' && (
-            <form onSubmit={handlePayWithCrypto} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-7 space-y-6 shadow-xl">
+            <form onSubmit={handlePayWithCrypto} className="matrix-surface-elevated matrix-micro-grid rounded-2xl p-6 sm:p-7 space-y-6 relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/45 to-transparent pointer-events-none" />
               
               {/* Header / Gateway Badge */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center justify-between pb-4 border-b border-[rgba(80,255,130,0.12)]">
                 <div>
-                  <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest font-mono block">CRYPTO PAYMENT GATEWAY</span>
-                  <h3 className="text-lg font-display font-black text-white tracking-tight flex items-center gap-2">
-                    <Coins className="w-5 h-5 text-emerald-400" />
+                  <span className="text-[9px] font-bold text-[#39FF79] uppercase tracking-widest font-mono block">CRYPTO PAYMENT GATEWAY</span>
+                  <h3 className="text-lg font-display font-black text-[#ECFDF1] tracking-tight flex items-center gap-2">
+                    <Coins className="w-5 h-5 text-[#39FF79]" />
                     Crypto Deposit (TRC20)
                   </h3>
                 </div>
-                <span className="text-[9px] font-mono font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 uppercase flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="text-[9px] font-mono font-black text-[#8BFFAA] bg-[#050C08] px-3 py-1 rounded-full border border-[rgba(57,255,121,0.28)] uppercase flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#39FF79]" />
                   TRC20 NETWORK ACTIVE
                 </span>
               </div>
 
               {/* Selected Crypto Option Badge */}
-              <div className="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 flex items-center justify-between">
+              <div className="bg-[#050C08] border border-[rgba(57,255,121,0.3)] rounded-xl p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-mono font-black text-sm">
+                  <div className="w-10 h-10 rounded-xl bg-[#0E1B14] border border-[rgba(57,255,121,0.28)] text-[#39FF79] flex items-center justify-center font-mono font-black text-sm">
                     TRC20
                   </div>
                   <div>
-                    <h4 className="text-sm font-mono font-black text-white">USDT (TRC20 Network)</h4>
-                    <p className="text-[11px] text-slate-400 font-mono">TRON Network • Fast & Low Fees</p>
+                    <h4 className="text-sm font-mono font-black text-[#ECFDF1]">USDT (TRC20 Network)</h4>
+                    <p className="text-[11px] text-[#84A38D] font-mono">TRON Network • Fast & Low Fees</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg border border-emerald-500/30 uppercase">
+                <span className="text-[10px] font-mono font-bold bg-[#0E1B14] text-[#8BFFAA] px-2.5 py-1 rounded-lg border border-[rgba(57,255,121,0.32)] uppercase">
                   Selected
                 </span>
               </div>
 
               {/* Presets Grid in USD */}
               <div className="space-y-2.5">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono">
+                <label className="block text-[10px] font-black text-[#84A38D] uppercase tracking-widest font-mono">
                   Select Deposit Amount (USD $)
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 tabular-nums">
                   {cryptoPresets.map((preset) => (
                     <button
                       key={preset}
@@ -580,8 +582,8 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                       onClick={() => { setCryptoAmount(String(preset)); playSound('CLICK'); }}
                       className={`py-3 px-2 rounded-xl text-xs font-mono font-black border transition-all cursor-pointer ${
                         Number(cryptoAmount) === preset
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20 scale-[1.02]'
-                          : 'bg-slate-950/80 hover:bg-slate-800 text-slate-300 border-slate-800'
+                          ? 'bg-[#39FF79] text-[#030805] border-[#8BFFAA] shadow-md shadow-[#39FF79]/20 scale-[1.02]'
+                          : 'bg-[#050C08]/85 hover:bg-[#0E1B14] text-[#B6D4BE] border-[rgba(80,255,130,0.16)]'
                       }`}
                     >
                       ${preset.toLocaleString('en-US')}
@@ -592,11 +594,11 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
 
               {/* Amount Input Field in USD */}
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono">
+                <label className="block text-[10px] font-black text-[#84A38D] uppercase tracking-widest font-mono">
                   Custom Amount ($5 - $50,000 USD)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono font-black text-emerald-400 text-xl">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-mono font-black text-[#39FF79] text-xl">
                     $
                   </span>
                   <input
@@ -606,18 +608,18 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                     placeholder="Enter amount in USD (e.g. 50)"
                     value={cryptoAmount}
                     onChange={(e) => setCryptoAmount(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 rounded-xl pl-10 pr-4 py-3.5 text-xl font-mono font-black text-white focus:outline-none transition-all"
+                    className="matrix-input w-full rounded-xl pl-10 pr-4 py-3.5 text-xl font-mono font-black tabular-nums"
                   />
                 </div>
               </div>
 
               {/* Info / Instructions Box */}
-              <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 text-xs font-mono text-slate-400 space-y-1.5">
-                <div className="flex items-center gap-2 text-white font-bold">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div className="bg-[#050C08]/85 border border-[rgba(80,255,130,0.14)] rounded-xl p-4 text-xs font-mono text-[#84A38D] space-y-1.5">
+                <div className="flex items-center gap-2 text-[#ECFDF1] font-bold">
+                  <ShieldCheck className="w-4 h-4 text-[#39FF79] shrink-0" />
                   How Crypto Checkout Works:
                 </div>
-                <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-400">
+                <ul className="list-disc list-inside space-y-1 text-[11px] text-[#84A38D]">
                   <li>Clicking PROCEED will open the secure crypto payment page.</li>
                   <li>Send exact USDT amount on TRC20 (TRON) network.</li>
                   <li>Your balance will be credited instantly after network verification.</li>
@@ -628,11 +630,11 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-4 rounded-xl font-mono text-sm font-black uppercase tracking-wider bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-xl shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="matrix-btn-primary w-full py-4 rounded-xl font-mono text-sm font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed tabular-nums"
               >
                 {isSubmitting ? (
                   <>
-                    <RefreshCw className="w-5 h-5 animate-spin text-slate-950" />
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#030805]" />
                     Generating Crypto Order...
                   </>
                 ) : (
@@ -651,18 +653,18 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
         {/* RIGHT COLUMN: RECENT DEPOSIT TRANSACTIONS */}
         <div id="deposit-right-column" className="lg:col-span-4 space-y-6 w-full">
           
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="text-xs font-mono font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <Clock className="w-4 h-4 text-emerald-400" />
+          <div className="matrix-surface rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[rgba(80,255,130,0.12)]">
+              <h3 className="text-xs font-mono font-black text-[#ECFDF1] uppercase tracking-wider flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#39FF79]" />
                 Recent Deposits ({userDeposits.length})
               </h3>
             </div>
 
             {userDeposits.length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <ShieldCheck className="w-8 h-8 text-slate-600 mx-auto" />
-                <p className="text-xs font-mono text-slate-500">No deposit history recorded.</p>
+                <ShieldCheck className="w-8 h-8 text-[#55705D] mx-auto" />
+                <p className="text-xs font-mono text-[#708D79]">No deposit history recorded.</p>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 custom-scrollbar">
@@ -670,28 +672,28 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
                   <div
                     key={dep.id || dep.depositId || `dep-${idx}`}
                     onClick={() => setSelectedTxForModal(dep)}
-                    className="p-3 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl flex items-center justify-between gap-3 transition-all cursor-pointer"
+                    className="p-3 bg-[#050C08] border border-[rgba(80,255,130,0.14)] hover:border-[rgba(57,255,121,0.35)] rounded-xl flex items-center justify-between gap-3 transition-all cursor-pointer"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                        <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-[#0E1B14] text-[#39FF79] border border-[rgba(57,255,121,0.22)]">
                           {dep.provider === 'nowpayments' ? 'Crypto' : 'UPI'}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-[#708D79] font-mono">
                           {new Date(dep.timestamp || Date.now()).toLocaleDateString()}
                         </span>
                       </div>
-                      <p className="text-xs font-mono font-bold text-white truncate">
+                      <p className="text-xs font-mono font-bold text-[#ECFDF1] truncate tabular-nums">
                         {dep.currency === 'USD' ? '$' : '₹'}{dep.amount.toLocaleString(dep.currency === 'USD' ? 'en-US' : 'en-IN')}
                       </p>
                     </div>
 
                     <span className={`text-[9px] font-mono font-black uppercase px-2 py-1 rounded ${
                       dep.status === 'completed' || dep.status === 'confirmed'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                        ? 'bg-[#39FF79]/10 text-[#39FF79] border border-[rgba(57,255,121,0.28)]'
                         : dep.status === 'rejected' || dep.status === 'failed'
-                        ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse'
+                        ? 'bg-rose-500/10 text-rose-400 border border-rose-500/25'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/25'
                     }`}>
                       {dep.status}
                     </span>
@@ -702,12 +704,12 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
           </div>
 
           {/* Security Guarantee Box */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-2 text-emerald-400 text-xs font-mono font-bold">
+          <div className="matrix-surface rounded-2xl p-5 space-y-3">
+            <div className="flex items-center gap-2 text-[#39FF79] text-xs font-mono font-bold">
               <ShieldCheck className="w-4 h-4" />
               Secure Payment Infrastructure
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-[#84A38D] leading-relaxed">
               All transactions are encrypted and processed through verified payment checkout infrastructure with real-time automated ledger synchronization.
             </p>
           </div>
@@ -723,48 +725,49 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-[#030805]/85 backdrop-blur-md flex items-center justify-center p-4"
             onClick={() => setSelectedTxForModal(null)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-slate-800 p-6 rounded-3xl max-w-md w-full space-y-5 shadow-2xl"
+              className="matrix-surface-elevated p-6 rounded-3xl max-w-md w-full space-y-5 shadow-2xl relative overflow-hidden"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                <h3 className="font-mono font-bold text-sm text-white">Deposit Transaction Details</h3>
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#39FF79]/50 to-transparent pointer-events-none" />
+              <div className="flex items-center justify-between pb-3 border-b border-[rgba(80,255,130,0.14)]">
+                <h3 className="font-mono font-bold text-sm text-[#ECFDF1]">Deposit Transaction Details</h3>
                 <button
                   type="button"
                   onClick={() => setSelectedTxForModal(null)}
-                  className="p-1 hover:bg-slate-800 rounded-lg text-slate-400"
+                  className="p-1 hover:bg-[#0E1B14] rounded-lg text-[#84A38D] hover:text-[#ECFDF1]"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-3 font-mono text-xs">
-                <div className="flex justify-between py-1 border-b border-slate-800/60">
-                  <span className="text-slate-500">Deposit ID:</span>
-                  <span className="text-white font-bold">{selectedTxForModal.id || selectedTxForModal.depositId}</span>
+              <div className="space-y-3 font-mono text-xs tabular-nums">
+                <div className="flex justify-between py-1 border-b border-[rgba(80,255,130,0.08)]">
+                  <span className="text-[#708D79]">Deposit ID:</span>
+                  <span className="text-[#ECFDF1] font-bold">{selectedTxForModal.id || selectedTxForModal.depositId}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-800/60">
-                  <span className="text-slate-500">Provider:</span>
-                  <span className="text-emerald-400 font-bold">
+                <div className="flex justify-between py-1 border-b border-[rgba(80,255,130,0.08)]">
+                  <span className="text-[#708D79]">Provider:</span>
+                  <span className="text-[#39FF79] font-bold">
                     {selectedTxForModal.provider === 'nowpayments' ? 'Crypto Gateway' : 'UPI Gateway'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-800/60">
-                  <span className="text-slate-500">Amount:</span>
-                  <span className="text-white font-bold">
+                <div className="flex justify-between py-1 border-b border-[rgba(80,255,130,0.08)]">
+                  <span className="text-[#708D79]">Amount:</span>
+                  <span className="text-[#ECFDF1] font-bold">
                     {selectedTxForModal.currency === 'USD' ? '$' : '₹'}{selectedTxForModal.amount.toLocaleString(selectedTxForModal.currency === 'USD' ? 'en-US' : 'en-IN')}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-800/60">
-                  <span className="text-slate-500">Status:</span>
-                  <span className="text-amber-400 font-bold uppercase">{selectedTxForModal.status}</span>
+                <div className="flex justify-between py-1 border-b border-[rgba(80,255,130,0.08)]">
+                  <span className="text-[#708D79]">Status:</span>
+                  <span className="text-[#8BFFAA] font-bold uppercase">{selectedTxForModal.status}</span>
                 </div>
                 <div className="space-y-1 pt-1">
-                  <span className="text-slate-500 block">Description:</span>
-                  <p className="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[11px] text-slate-300 break-all leading-relaxed">
+                  <span className="text-[#708D79] block">Description:</span>
+                  <p className="bg-[#050C08] p-2.5 rounded-lg border border-[rgba(80,255,130,0.14)] text-[11px] text-[#B6D4BE] break-all leading-relaxed">
                     {selectedTxForModal.details || `Deposit Order: ${selectedTxForModal.currency === 'USD' ? '$' : '₹'}${selectedTxForModal.amount}`}
                   </p>
                 </div>
@@ -773,7 +776,7 @@ export const RedesignedDepositView = memo(function RedesignedDepositView({
               <button
                 type="button"
                 onClick={() => setSelectedTxForModal(null)}
-                className="w-full py-3 bg-slate-800 hover:bg-slate-700 rounded-xl font-mono text-xs font-bold text-white transition-all cursor-pointer"
+                className="matrix-btn-secondary w-full py-3 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer"
               >
                 Close Details
               </button>

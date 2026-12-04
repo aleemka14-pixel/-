@@ -153,6 +153,27 @@ export const matrixDataService = {
     return res.leaderboard || [];
   },
 
+  syncSupabaseProfile: (() => {
+    const inFlight = new Map<string, Promise<any>>();
+    return async function syncSupabaseProfile(session: { user?: { id: string } } | null) {
+      if (!isSupabaseConfigured() || !session?.user?.id) return null;
+      const uid = session.user.id;
+      const existing = inFlight.get(uid);
+      if (existing) return existing;
+      const task = (async () => {
+        try {
+          return await supabaseClient.ensureProfile(session as any);
+        } catch {
+          return null;
+        } finally {
+          inFlight.delete(uid);
+        }
+      })();
+      inFlight.set(uid, task);
+      return task;
+    };
+  })(),
+
   async signOutAll(): Promise<void> {
     await matrixApi.logout().catch(() => {});
     setMatrixSessionToken(null);

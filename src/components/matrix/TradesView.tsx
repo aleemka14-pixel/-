@@ -137,7 +137,7 @@ export function TradesView({
       </div>
 
       {/* OPEN POSITIONS PANEL */}
-      <section className="rounded-3xl border border-[rgba(80,255,130,0.16)] bg-[#0B1510] p-5 sm:p-6 space-y-4">
+      <section className="matrix-surface rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Layers size={16} className="text-[#39FF79]" />
@@ -154,7 +154,7 @@ export function TradesView({
         </div>
 
         {openPositions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[rgba(80,255,130,0.22)] bg-[#07110B] px-6 py-12 text-center space-y-3">
+          <div className="rounded-2xl border border-dashed border-[rgba(80,255,130,0.22)] bg-[#050C08] matrix-micro-grid px-6 py-12 text-center space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-[#174D2C]/45 border border-[rgba(57,255,121,0.28)] flex items-center justify-center mx-auto text-[#39FF79]">
               <Activity size={20} />
             </div>
@@ -206,7 +206,7 @@ export function TradesView({
               return (
                 <div
                   key={`${pos.marketId}_${pos.outcomeId}`}
-                  className="rounded-2xl border border-[rgba(80,255,130,0.16)] bg-[#07110B] p-4 flex flex-col justify-between gap-4 hover:border-[rgba(57,255,121,0.4)] transition-colors"
+                  className="rounded-2xl border border-[rgba(80,255,130,0.16)] bg-[#07110B] p-4 flex flex-col justify-between gap-4 matrix-card-interactive"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
@@ -275,7 +275,7 @@ export function TradesView({
 
       {/* RESTING OPEN LIMIT ORDERS */}
       {openOrders.length > 0 && (
-        <section className="rounded-3xl border border-[rgba(80,255,130,0.15)] bg-[#0B1510] p-5 sm:p-6 space-y-4">
+        <section className="matrix-surface rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-white">Resting Open Limit Orders</h2>
             <span className="text-xs font-mono text-[#A6B3AA]">{openOrders.length} active</span>
@@ -295,7 +295,7 @@ export function TradesView({
                 {openOrders.map((ord) => {
                   const linkedMarket = markets.find((m) => m.id === ord.marketId);
                   return (
-                    <tr key={ord.id}>
+                    <tr key={ord.id} className="hover:bg-[#0E1B14]/70 transition-colors">
                       <td className="py-3 pr-3 font-medium text-white">
                         {linkedMarket ? (
                           <button
@@ -353,7 +353,7 @@ export function TradesView({
                 key={m.id}
                 type="button"
                 onClick={() => onSelectMarket(m)}
-                className="text-left rounded-2xl border border-[rgba(80,255,130,0.14)] bg-[#0B1510] hover:border-[rgba(57,255,121,0.4)] p-4 space-y-3 transition-colors cursor-pointer"
+                className="matrix-surface matrix-card-interactive text-left rounded-2xl p-4 space-y-3 cursor-pointer"
               >
                 <div className="flex items-center justify-between text-[10px] font-mono text-[#39FF79] uppercase">
                   <span>{m.category}</span>

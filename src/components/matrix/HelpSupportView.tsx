@@ -28,9 +28,9 @@ export function HelpSupportView() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <div className="text-[10px] font-mono tracking-wider text-[#a7e887]">HELP & DOCUMENTATION</div>
-        <h1 className="font-display text-2xl font-bold text-[#f0f8f2] mt-1">Matrix Trading & Governance Guide</h1>
-        <p className="text-xs text-[#839689] mt-1">
+        <div className="text-[10px] font-mono tracking-wider text-[#39FF79]">HELP &amp; DOCUMENTATION</div>
+        <h1 className="font-display text-2xl font-bold text-white mt-1">Matrix Trading &amp; Governance Guide</h1>
+        <p className="text-xs text-[#A6B3AA] mt-1">
           Clear rules, transparent clearing mechanics, and responsible trading standards.
         </p>
       </div>
@@ -39,12 +39,12 @@ export function HelpSupportView() {
         {sections.map((s) => {
           const Icon = s.icon;
           return (
-            <div key={s.title} className="matrix-surface rounded-2xl p-5 space-y-2.5">
-              <div className="flex items-center gap-2.5 text-sm font-semibold text-[#eaf2ec]">
-                <Icon size={16} className="text-[#a9ed86]" />
+            <div key={s.title} className="matrix-surface matrix-card-interactive rounded-2xl p-5 space-y-2.5">
+              <div className="flex items-center gap-2.5 text-sm font-semibold text-white">
+                <Icon size={16} className="text-[#39FF79]" />
                 {s.title}
               </div>
-              <p className="text-xs text-[#91a596] leading-relaxed">{s.body}</p>
+              <p className="text-xs text-[#A6B3AA] leading-relaxed">{s.body}</p>
             </div>
           );
         })}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { getMatrixSessionToken } from './matrix-api';
+import { supabaseClient } from './supabase';
 
 export type RealtimeStatus = 'live' | 'reconnecting' | 'polling';
 
@@ -55,17 +57,24 @@ export function useMatrixRealtime({
       try {
         const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const qs = new URLSearchParams();
-        if (userId) qs.set('uid', userId);
         if (marketId) qs.set('marketId', marketId);
         const wsUrl = `${proto}//${window.location.host}/ws${qs.toString() ? `?${qs.toString()}` : ''}`;
 
         ws = new WebSocket(wsUrl);
 
-        ws.onopen = () => {
+        ws.onopen = async () => {
           attempts = 0;
           stopFallbackPolling();
           setStatus('live');
           setLastUpdatedAt(Date.now());
+
+          if (userId && ws && ws.readyState === WebSocket.OPEN) {
+            const token = getMatrixSessionToken() || (await supabaseClient.getFreshAccessToken().catch(() => null));
+            if (token && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'auth:authenticate', token }));
+            }
+          }
+
           if (pingTimer !== null) clearInterval(pingTimer);
           pingTimer = window.setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
